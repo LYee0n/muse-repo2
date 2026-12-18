@@ -1,0 +1,745 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>星塵旅店：米菈的遠征</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root{
+    --teal:#1b8a8f; --teal-d:#0f5e66; --gold:#e8b84b; --burgundy:#8e2f3c;
+    --ink:#eaf2f8; --muted:#9fb4c8; --panel:rgba(16,30,48,.88); --line:rgba(232,184,75,.35);
+  }
+  body{
+    font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif; color:var(--ink);
+    min-height:100vh; background:
+      radial-gradient(900px 500px at 85% -10%, rgba(27,138,143,.45), transparent 60%),
+      radial-gradient(800px 500px at 0% 110%, rgba(142,47,60,.35), transparent 60%),
+      linear-gradient(160deg,#0a1428,#12263f 55%,#0a1a2e);
+    padding:14px;
+  }
+  .wrap{max-width:1180px;margin:0 auto}
+  header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}
+  h1{font-size:26px;letter-spacing:2px}
+  h1 .star{color:var(--gold)}
+  .subtitle{color:var(--muted);font-size:13px;margin-top:2px}
+  .resources{display:flex;flex-wrap:wrap;gap:8px}
+  .res{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-size:14px}
+  .res b{color:var(--gold)}
+  .layout{display:grid;grid-template-columns:330px 1fr;gap:14px}
+  @media(max-width:860px){.layout{grid-template-columns:1fr}}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;backdrop-filter:blur(4px)}
+  .heroine-box{text-align:center;position:relative;overflow:hidden;
+    background:linear-gradient(180deg,rgba(10,20,38,.10),rgba(10,20,38,.55) 82%),
+      url("assets/bg_inn.webp") center 34%/cover no-repeat;
+    box-shadow:inset 0 -70px 60px -30px rgba(6,12,24,.75)}
+  .heroine-box img{height:460px;max-width:100%;object-fit:contain;filter:saturate(1.05) drop-shadow(0 20px 16px rgba(0,0,0,.55));
+    animation:breathe 3.6s ease-in-out infinite;transform-origin:50% 100%}
+  @keyframes breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.012) translateY(-3px)}}
+  .heroine-box img.lunge{animation:lunge .45s ease}
+  .heroine-box img.hurt{animation:hurt .45s ease}
+  @keyframes lunge{40%{transform:translateX(46px) scale(1.03)}}
+  @keyframes hurt{25%{transform:translateX(-14px)}60%{transform:translateX(8px)}}
+  .name{font-size:22px;font-weight:700;letter-spacing:3px;margin-top:4px}
+  .title{color:var(--gold);font-size:13px;letter-spacing:2px}
+  .bar{height:14px;background:#0a1626;border:1px solid var(--line);border-radius:999px;overflow:hidden;margin:8px 0 4px}
+  .bar>i{display:block;height:100%;background:linear-gradient(90deg,#e2574c,#f0935c);transition:width .4s}
+  .bar.exp>i{background:linear-gradient(90deg,var(--teal),#4fd1c5)}
+  .bar-label{font-size:12px;color:var(--muted);display:flex;justify-content:space-between}
+  .stats{display:flex;justify-content:space-around;margin-top:10px;font-size:14px}
+  .stats b{color:var(--gold);font-size:17px}
+  .tabs{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+  .tab{background:#12283f;color:var(--muted);border:1px solid var(--line);border-radius:999px;
+    padding:8px 20px;font-size:15px;cursor:pointer;font-family:inherit}
+  .tab.active{background:linear-gradient(135deg,var(--teal),var(--teal-d));color:#fff;border-color:transparent}
+  .tab:disabled{opacity:.4;cursor:not-allowed}
+  h2{font-size:19px;margin-bottom:6px;letter-spacing:1px}
+  .desc{color:var(--muted);font-size:14px;line-height:1.7;margin-bottom:14px}
+  .actions{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+  .action{text-align:left;background:linear-gradient(160deg,#17334f,#10253c);border:1px solid var(--line);
+    border-radius:12px;padding:13px 15px;color:var(--ink);cursor:pointer;font-family:inherit;transition:.15s}
+  .action:hover:not(:disabled){border-color:var(--gold);transform:translateY(-2px)}
+  .action:disabled{opacity:.42;cursor:not-allowed}
+  .action .t{font-size:16px;font-weight:700;margin-bottom:4px}
+  .action .d{font-size:13px;color:var(--muted);line-height:1.6}
+  .action .cost{color:var(--gold);font-size:12px;margin-top:6px}
+  /* map */
+  .map{position:relative;height:430px;border-radius:14px;overflow:hidden;border:1px solid var(--line);
+    background:linear-gradient(180deg,rgba(10,25,45,.08),rgba(10,25,45,.30)),
+      url("assets/bg_valley.webp") center 55%/cover no-repeat}
+  .map svg{position:absolute;inset:0;width:100%;height:100%}
+  .node{position:absolute;transform:translate(-50%,-50%);text-align:center;background:none;border:none;
+    cursor:pointer;font-family:inherit;color:var(--ink);z-index:2}
+  .node .pin{width:54px;height:54px;margin:0 auto;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    font-size:25px;background:radial-gradient(circle at 35% 30%,#2a5a7a,#12283f);border:2px solid var(--line);transition:.15s}
+  .node:hover:not(:disabled) .pin{border-color:var(--gold);transform:scale(1.12)}
+  .node:disabled{opacity:.45;cursor:not-allowed}
+  .node .label{font-size:13px;margin-top:4px;text-shadow:0 2px 6px #000}
+  .node .sub{font-size:11px;color:var(--gold)}
+  .node.here .pin{border-color:var(--gold);box-shadow:0 0 0 4px rgba(232,184,75,.35),0 0 22px rgba(232,184,75,.6)}
+  .node.cleared .pin{background:radial-gradient(circle at 35% 30%,#2e7d6b,#123c33)}
+  /* battle */
+  .arena{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;min-height:250px;
+    border-radius:14px;border:1px solid var(--line);padding:18px 26px;position:relative;overflow:hidden;
+    background:radial-gradient(420px 220px at 80% 20%,rgba(142,47,60,.4),transparent 70%),
+               linear-gradient(180deg,#16283f 55%,#0e1e30 56%)}
+  .fighter{text-align:center;position:relative}
+  .fighter .fname{font-weight:700;letter-spacing:2px;margin-top:6px}
+  .fighter .fhp{font-size:13px;color:var(--muted)}
+  .fighter .bar{width:170px}
+  #enemyArt{height:190px;display:flex;align-items:flex-end;justify-content:center;transition:.2s}
+  #enemyArt svg{height:180px;filter:drop-shadow(0 12px 16px rgba(0,0,0,.55))}
+  #enemyArt img{height:200px;object-fit:contain;filter:brightness(.12) sepia(1) hue-rotate(200deg) saturate(3) drop-shadow(0 0 18px rgba(120,80,220,.8))}
+  #enemyArt.hit{animation:hurt .4s ease}
+  .intent{background:rgba(142,47,60,.85);border-radius:999px;padding:3px 12px;font-size:13px;display:inline-block;margin-bottom:6px}
+  .battle-info{display:flex;gap:16px;flex-wrap:wrap;margin:12px 0;font-size:15px}
+  .battle-info b{color:var(--gold)}
+  .hand{display:flex;gap:10px;flex-wrap:wrap}
+  .card{width:148px;min-height:178px;border-radius:12px;padding:12px;cursor:pointer;font-family:inherit;text-align:left;
+    color:var(--ink);border:2px solid var(--line);transition:.15s;position:relative;
+    background:linear-gradient(170deg,#1d4258,#10253c)}
+  .card:hover:not(:disabled){transform:translateY(-8px);border-color:var(--gold)}
+  .card:disabled{opacity:.42;cursor:not-allowed}
+  .card .cname{font-weight:700;font-size:16px;margin-bottom:6px}
+  .card .ctype{font-size:11px;color:var(--gold);letter-spacing:2px;margin-bottom:8px}
+  .card .cdesc{font-size:13px;color:#cfe0ee;line-height:1.6}
+  .card .ccost{position:absolute;top:-10px;left:-10px;width:32px;height:32px;border-radius:50%;
+    background:radial-gradient(circle at 35% 30%,#5fd4d8,var(--teal-d));display:flex;align-items:center;justify-content:center;
+    font-weight:700;border:2px solid #bfeef0}
+  .card.rare{background:linear-gradient(170deg,#5a3a6e,#241436);border-color:#b388e8}
+  .btn{background:linear-gradient(135deg,var(--gold),#c98f2b);color:#2a1c05;border:none;border-radius:999px;
+    padding:10px 26px;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit}
+  .btn:hover{filter:brightness(1.08)}
+  .btn.ghost{background:#12283f;color:var(--muted);border:1px solid var(--line)}
+  .log{margin-top:14px;max-height:170px;overflow-y:auto;font-size:13.5px;line-height:1.85;color:#c7d8e8}
+  .log .day{color:var(--gold);font-weight:700}
+  .float-num{position:absolute;font-size:30px;font-weight:800;color:#ffd76a;text-shadow:0 2px 8px #000;
+    animation:floatUp 1s ease forwards;pointer-events:none;z-index:5}
+  @keyframes floatUp{to{transform:translateY(-64px);opacity:0}}
+  /* modal */
+  .modal-bg{position:fixed;inset:0;background:rgba(4,10,20,.72);display:none;align-items:center;justify-content:center;z-index:20;padding:16px}
+  .modal-bg.show{display:flex}
+  .modal{background:linear-gradient(170deg,#17334f,#0f2238);border:1px solid var(--gold);border-radius:18px;
+    max-width:640px;width:100%;padding:22px;max-height:92vh;overflow-y:auto}
+  .modal .who{display:flex;gap:16px;align-items:flex-end}
+  .modal .who img{height:210px;object-fit:contain;filter:drop-shadow(0 10px 16px rgba(0,0,0,.5))}
+  .modal h3{font-size:20px;margin-bottom:8px;letter-spacing:1px}
+  .modal p{line-height:1.85;color:#d7e6f2;font-size:15px;white-space:pre-line}
+  .choices{display:grid;gap:10px;margin-top:16px}
+  .choice{background:#12283f;border:1px solid var(--line);color:var(--ink);border-radius:12px;padding:13px 16px;
+    text-align:left;cursor:pointer;font-family:inherit;font-size:15px;line-height:1.6}
+  .choice:hover{border-color:var(--gold)}
+  .choice small{color:var(--muted);display:block}
+  footer{display:flex;justify-content:space-between;align-items:center;margin-top:12px;color:var(--muted);font-size:12.5px;flex-wrap:wrap;gap:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1><span class="star">★</span> 星塵旅店：米菈的遠征</h1>
+      <div class="subtitle">地圖探索 × 事件 × 經營養成 × 卡牌回合戰鬥（原型）</div>
+    </div>
+    <div class="resources" id="resources"></div>
+  </header>
+
+  <div class="layout">
+    <section class="panel heroine-box">
+      <img id="heroineImg" src="assets/heroine_mira_full.png" alt="女主人公 米菈">
+      <div class="name">米 菈</div>
+      <div class="title">邊境旅店主人・星塵遠征隊隊長</div>
+      <div class="bar-label"><span>生命</span><span id="hpText"></span></div>
+      <div class="bar"><i id="hpBar"></i></div>
+      <div class="bar-label"><span id="lvText"></span><span id="expText"></span></div>
+      <div class="bar exp"><i id="expBar"></i></div>
+      <div class="stats">
+        <div>攻擊<br><b id="statAtk"></b></div>
+        <div>旅店<br><b id="statInn"></b></div>
+        <div>牌組<br><b id="statDeck"></b></div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="tabs">
+        <button class="tab" data-view="inn">🏠 旅店經營</button>
+        <button class="tab" data-view="map">🗺️ 地圖探索</button>
+        <button class="tab" data-view="battle" id="battleTab" disabled>⚔️ 戰鬥</button>
+      </div>
+      <div id="view"></div>
+      <div class="log" id="log"></div>
+    </section>
+  </div>
+
+  <footer>
+    <span>每天有 3 點行動力：經營旅店賺錢、探索地圖打怪採集、觸發事件、升級米菈與牌組。進度自動存在瀏覽器。</span>
+    <span><button class="btn ghost" id="musicBtn">🔊 音樂：開</button> <button class="btn ghost" id="resetBtn">重新開始</button></span>
+  </footer>
+</div>
+
+<div class="modal-bg" id="modalBg">
+  <div class="modal">
+    <div class="who">
+      <img id="modalImg" src="assets/heroine_mira_bust.png" alt="角色">
+      <div><h3 id="modalTitle"></h3><p id="modalText"></p></div>
+    </div>
+    <div class="choices" id="modalChoices"></div>
+  </div>
+</div>
+
+<script src="assets/audio.js"></script>
+<script>
+"use strict";
+/* ============ 資料 ============ */
+const CARDS = {
+  strike:{name:"星塵打擊",type:"攻擊",cost:1,desc:s=>`造成 ${6+s.atk} 點傷害。`,play:(s,b)=>dealDamage(6+s.atk)},
+  heavy:{name:"連星突襲",type:"攻擊",cost:2,desc:s=>`造成 ${11+s.atk} 點傷害，抽 1 張牌。`,play:(s,b)=>{dealDamage(11+s.atk);drawCards(1);}},
+  guard:{name:"守護姿態",type:"防禦",cost:1,desc:()=>"獲得 8 點格擋。",play:(s,b)=>{b.block+=8;log(`🛡️ 米菈獲得 8 點格擋。`);}},
+  heal:{name:"治癒之光",type:"回復",cost:1,desc:()=>"回復 8 點生命。",play:(s,b)=>{heal(8);log(`💚 米菈回復 8 點生命。`);}},
+  focus:{name:"星輝蓄能",type:"技能",cost:0,desc:()=>"獲得 1 點能量，抽 1 張牌。",play:(s,b)=>{b.energy+=1;drawCards(1);log(`✨ 米菈蓄積星輝，能量 +1。`);}},
+  nova:{name:"星辰綻放",type:"絕技",cost:3,rare:true,desc:s=>`造成 ${19+s.atk} 點傷害，回復 5 點生命。`,play:(s,b)=>{dealDamage(19+s.atk);heal(5);}},
+};
+const ENEMIES = {
+  slime:{name:"苔原史萊姆",hp:34,atk:[4,7],gold:[18,30],exp:14,food:2,art:"slime"},
+  wolf:{name:"霧影狼",hp:48,atk:[6,10],gold:[26,42],exp:20,food:3,art:"wolf"},
+  golem:{name:"遺跡石像",hp:72,atk:[7,11],gold:[40,60],exp:28,food:1,art:"golem"},
+  shadow:{name:"影子米菈",hp:110,atk:[9,14],gold:[120,160],exp:60,food:5,art:"shadow"},
+};
+const NODES = [
+  {id:"inn",   name:"星塵旅店", icon:"🏠", x:14,y:78, sub:"據點", kind:"inn"},
+  {id:"forest",name:"苔原森林", icon:"🌲", x:34,y:52, sub:"史萊姆", kind:"battle", enemy:"slime", need:null},
+  {id:"lake",  name:"星輝湖畔", icon:"🏞️", x:52,y:76, sub:"採集・事件", kind:"event", need:"forest"},
+  {id:"ruins", name:"古代遺跡", icon:"🏛️", x:62,y:38, sub:"石像守衛", kind:"battle", enemy:"golem", need:"lake"},
+  {id:"cave",  name:"霧影洞窟", icon:"🕳️", x:80,y:62, sub:"霧影狼", kind:"battle", enemy:"wolf", need:"ruins"},
+  {id:"peak",  name:"星墜之巔", icon:"⭐", x:90,y:24, sub:"影子米菈", kind:"battle", enemy:"shadow", need:"cave"},
+];
+const EVENTS = [
+  {title:"湖畔的吟遊詩人",text:"一位吟遊詩人在湖邊彈琴，說只要請他吃一頓飯，就把新歌獻給星塵旅店。",
+   choices:[
+     {t:"請他吃飯",d:"食材 -2，聲望 +3",can:s=>s.food>=2,run:s=>{s.food-=2;s.rep+=3;return "新歌傳遍小鎮，旅店聲望提升了！";}},
+     {t:"坐在旁邊聽一會兒",d:"回復 6 點生命",run:s=>{heal(6);return "悠揚的琴聲讓米菈放鬆下來。";}}]},
+  {title:"發光的星塵碎片",text:"湖底有一塊發光的碎片，看起來蘊含星塵之力，但水很深。",
+   choices:[
+     {t:"潛下去撿",d:"經驗 +16，但生命 -6",run:s=>{s.hp=Math.max(1,s.hp-6);gainExp(16);return "米菈撈起了星塵碎片，力量湧入體內！";}},
+     {t:"用法杖勾過來",d:"金幣 +25",run:s=>{s.gold+=25;return "碎片被賣給了收藏家。";}}]},
+  {title:"迷路的商隊",text:"一支商隊在霧裡迷了路，領隊向米菈求助。",
+   choices:[
+     {t:"帶他們回旅店",d:"金幣 +40，聲望 +2",run:s=>{s.gold+=40;s.rep+=2;return "商隊在旅店大吃一頓，付了豐厚的酬謝。";}},
+     {t:"指給他們方向",d:"食材 +4",run:s=>{s.food+=4;return "商隊送了米菈一袋乾糧道謝。";}}]},
+  {title:"受傷的小狐狸",text:"草叢裡有一隻腳受傷的小狐狸，警戒地看著米菈。",
+   choices:[
+     {t:"用食材餵牠並包紮",d:"食材 -1，經驗 +10，聲望 +1",can:s=>s.food>=1,run:s=>{s.food-=1;gainExp(10);s.rep+=1;return "小狐狸舔了舔米菈的手，蹦跳著離開了。";}},
+     {t:"靜靜離開",d:"什麼也不發生",run:()=>"米菈不打擾牠，繼續前進。"}]},
+];
+const ART = {
+  slime:`<svg viewBox="0 0 200 180"><path d="M20 160 Q10 70 100 55 Q190 70 180 160 Q100 175 20 160Z" fill="#3fae7a"/><ellipse cx="70" cy="105" rx="11" ry="15" fill="#123"/><ellipse cx="130" cy="105" rx="11" ry="15" fill="#123"/><path d="M82 138 Q100 150 118 138" stroke="#123" stroke-width="6" fill="none" stroke-linecap="round"/><circle cx="55" cy="88" r="14" fill="#ffffff55"/><path d="M100 55 Q92 30 112 22 Q118 42 100 55Z" fill="#2e8b62"/></svg>`,
+  wolf:`<svg viewBox="0 0 200 180"><ellipse cx="100" cy="118" rx="62" ry="42" fill="#4a5570"/><circle cx="52" cy="82" r="34" fill="#55637f"/><path d="M30 60 L22 26 L52 46Z" fill="#55637f"/><path d="M66 54 L74 20 L88 50Z" fill="#55637f"/><ellipse cx="30" cy="96" rx="20" ry="13" fill="#39435a"/><circle cx="44" cy="78" r="6" fill="#ffd76a"/><path d="M158 100 Q196 84 190 48 Q172 78 150 82Z" fill="#4a5570"/><rect x="66" y="146" width="14" height="30" rx="6" fill="#39435a"/><rect x="122" y="146" width="14" height="30" rx="6" fill="#39435a"/></svg>`,
+  golem:`<svg viewBox="0 0 200 180"><rect x="55" y="52" width="90" height="96" rx="16" fill="#6b7280"/><rect x="72" y="12" width="56" height="48" rx="12" fill="#7d8595"/><circle cx="90" cy="36" r="6" fill="#ffd76a"/><circle cx="112" cy="36" r="6" fill="#ffd76a"/><rect x="16" y="62" width="34" height="86" rx="15" fill="#5b6270"/><rect x="150" y="62" width="34" height="86" rx="15" fill="#5b6270"/><path d="M70 80 L96 104 L82 128" stroke="#4b515e" stroke-width="5" fill="none"/><circle cx="100" cy="98" r="13" fill="#e8b84b"/></svg>`,
+  shadow:`<img src="assets/heroine_mira_full.png" alt="影子米菈">`,
+};
+
+/* ============ 狀態 ============ */
+const SAVE_KEY = "starlight-inn-save-v1";
+function newState(){
+  return {day:1,ap:3,gold:60,rep:0,food:6,innLv:1,level:1,exp:0,
+    hp:52,maxHp:52,atk:0,pos:"inn",cleared:[],
+    deck:["strike","strike","strike","strike","guard","guard","guard","heal","heavy","focus"],
+    view:"inn",started:false};
+}
+let S = load() || newState();
+let B = null; // battle
+let audioOn=false;
+function load(){ try{ const s=JSON.parse(localStorage.getItem(SAVE_KEY)); return s&&s.deck?s:null; }catch(e){ return null; } }
+function save(){ localStorage.setItem(SAVE_KEY, JSON.stringify(S)); }
+const $ = id => document.getElementById(id);
+const rnd = (a,b)=>Math.floor(a+Math.random()*(b-a+1));
+const clampHp = ()=>{ S.hp=Math.max(0,Math.min(S.maxHp,S.hp)); };
+function heal(n){ S.hp+=n; clampHp(); }
+function expNeed(){ return 30 + (S.level-1)*22; }
+function log(msg){
+  const el=$("log"); const div=document.createElement("div"); div.innerHTML=msg;
+  el.prepend(div); while(el.children.length>60) el.lastChild.remove();
+}
+function spendAp(n){
+  if(S.ap<n){ log("⚠️ 行動力不足，請結束今天休息。"); return false; }
+  S.ap-=n; return true;
+}
+function gainExp(n){
+  S.exp+=n;
+  if(S.exp>=expNeed()){ S.exp-=expNeed(); S.level++; S.maxHp+=8; heal(14);
+    setTimeout(showLevelUp, 350); }
+}
+
+/* ============ 渲染 ============ */
+function render(){
+  $("resources").innerHTML =
+    `<span class="res">📅 第 <b>${S.day}</b> 天</span>
+     <span class="res">⚡ 行動力 <b>${S.ap}</b>/3</span>
+     <span class="res">🪙 金幣 <b>${S.gold}</b></span>
+     <span class="res">🍲 食材 <b>${S.food}</b></span>
+     <span class="res">⭐ 聲望 <b>${S.rep}</b></span>`;
+  $("hpText").textContent = `${S.hp} / ${S.maxHp}`;
+  $("hpBar").style.width = (S.hp/S.maxHp*100)+"%";
+  $("lvText").textContent = `Lv.${S.level}`;
+  $("expText").textContent = `經驗 ${S.exp} / ${expNeed()}`;
+  $("expBar").style.width = Math.min(100,S.exp/expNeed()*100)+"%";
+  $("statAtk").textContent = "+"+S.atk;
+  $("statInn").textContent = "Lv."+S.innLv;
+  $("statDeck").textContent = S.deck.length+" 張";
+  document.querySelectorAll(".tab").forEach(t=>{
+    t.classList.toggle("active", t.dataset.view===S.view);
+    if(t.dataset.view!=="battle") t.disabled = !!B;
+  });
+  $("battleTab").disabled = !B;
+  if(audioOn&&typeof GameAudio!=="undefined")GameAudio.startBgm(S.view==="battle"?"battle":"inn");
+  if(S.view==="inn") renderInn();
+  else if(S.view==="map") renderMap();
+  else if(S.view==="battle" && B) renderBattle();
+  save();
+}
+function actionBtn(t,d,cost,fn,disabled){
+  return `<button class="action" ${disabled?"disabled":""} onclick="${fn}">
+    <div class="t">${t}</div><div class="d">${d}</div><div class="cost">${cost}</div></button>`;
+}
+function renderInn(){
+  const guestGold = 26 + S.innLv*9 + S.rep;
+  const upCost = 70 + (S.innLv-1)*60;
+  $("view").innerHTML = `
+    <h2>🏠 星塵旅店 Lv.${S.innLv}</h2>
+    <p class="desc">米菈繼承了邊境小鎮的旅店。白天經營賺錢、備好食材，探索地圖帶回戰利品與聲望，讓旅店和自己一起成長。</p>
+    <div class="actions">
+      ${actionBtn("🍽️ 接待客人",`消耗 2 食材，賺取約 ${guestGold} 金幣，聲望 +1`,"行動力 1","innGuest()",S.ap<1||S.food<2)}
+      ${actionBtn("🛒 採購食材","花 20 金幣買 6 份食材","行動力 1","innBuy()",S.ap<1||S.gold<20)}
+      ${actionBtn("🔨 升級旅店",`旅店 Lv.${S.innLv} → Lv.${S.innLv+1}，接待收入提升`,"行動力 1・金幣 "+upCost,"innUpgrade()",S.ap<1||S.gold<upCost)}
+      ${actionBtn("🏋️ 庭院訓練","經驗 +12，偶爾攻擊 +1","行動力 1","innTrain()",S.ap<1)}
+      ${actionBtn("💬 與隊友聊天","隨機一位夥伴來旅店坐坐，聽聽他們的心情","免費","innChat()",false)}
+      ${actionBtn("🛏️ 休息回復","回復 18 點生命","行動力 1","innRest()",S.ap<1||S.hp>=S.maxHp)}
+      ${actionBtn("🌙 結束今天","睡一覺：行動力回復，生命 +8","免費","endDay()",false)}
+    </div>`;
+}
+function renderMap(){
+  const paths = NODES.slice(1).map((n,i)=>{
+    const p=NODES[i]; return `<line x1="${p.x}%" y1="${p.y}%" x2="${n.x}%" y2="${n.y}%" stroke="#e8b84b88" stroke-width="2.5" stroke-dasharray="7 6"/>`;
+  }).join("");
+  const nodes = NODES.map(n=>{
+    const locked = n.need && !S.cleared.includes(n.need);
+    const cleared = S.cleared.includes(n.id);
+    return `<button class="node ${S.pos===n.id?"here":""} ${cleared?"cleared":""}"
+      style="left:${n.x}%;top:${n.y}%" ${locked||B?"disabled":""} onclick="travel('${n.id}')">
+      <div class="pin">${locked?"🔒":n.icon}</div>
+      <div class="label">${n.name}</div>
+      <div class="sub">${locked?"尚未解鎖":cleared?"已探索 ✓":n.sub}</div></button>`;
+  }).join("");
+  $("view").innerHTML = `
+    <h2>🗺️ 邊境地圖</h2>
+    <p class="desc">點擊地點前往探索（行動力 1）。依序探索可解鎖更深處；已探索的地點可以重訪採集或再次戰鬥，獎勵會隨天數提升。</p>
+    <div class="map"><svg>${paths}</svg>${nodes}</div>`;
+}
+function renderBattle(){
+  const e=B.enemy;
+  const hand=B.hand.map((id,i)=>{
+    const c=CARDS[id];
+    return `<button class="card ${c.rare?"rare":""}" ${B.energy<c.cost||B.over?"disabled":""} onclick="playCard(${i})">
+      <span class="ccost">${c.cost}</span>
+      <div class="cname">${c.name}</div><div class="ctype">${c.type}</div>
+      <div class="cdesc">${c.desc(S)}</div></button>`;
+  }).join("");
+  $("view").innerHTML = `
+    <h2>⚔️ ${B.place} — 第 ${B.turn} 回合</h2>
+    <div class="arena" id="arena">
+      <div class="fighter">
+        <div style="height:190px;display:flex;align-items:flex-end"><span style="font-size:64px">⭐</span></div>
+        <div class="fname">米菈</div>
+        <div class="bar"><i style="width:${S.hp/S.maxHp*100}%"></i></div>
+        <div class="fhp">生命 ${S.hp}/${S.maxHp}${B.block?`・🛡️ 格擋 ${B.block}`:""}</div>
+      </div>
+      <div class="fighter" id="enemyBox">
+        <span class="intent">⚠️ 意圖：攻擊 ${B.intent} 點</span>
+        <div id="enemyArt">${ART[e.art]}</div>
+        <div class="fname">${e.name}</div>
+        <div class="bar"><i style="width:${Math.max(0,B.ehp)/B.emax*100}%"></i></div>
+        <div class="fhp">生命 ${Math.max(0,B.ehp)} / ${B.emax}</div>
+      </div>
+    </div>
+    <div class="battle-info">
+      <span>⚡ 能量 <b>${B.energy}</b>/3</span>
+      <span>🂠 牌庫 <b>${B.draw.length}</b></span>
+      <span>🗑️ 棄牌 <b>${B.discard.length}</b></span>
+      <button class="btn" style="margin-left:auto" onclick="endTurn()" ${B.over?"disabled":""}>結束回合 ▶</button>
+    </div>
+    <div class="hand">${hand||'<p class="desc">手牌已出完，結束回合抽新牌。</p>'}</div>`;
+}
+
+/* ============ 旅店行動 ============ */
+function innGuest(){
+  if(!spendAp(1))return;
+  S.food-=2; const g=26+S.innLv*9+S.rep+rnd(0,10); S.gold+=g; S.rep+=1;
+  GameAudio.sfx("coin");
+  const chars=Object.keys(CHAR_INFO);
+  const char=chars[rnd(0,chars.length-1)];
+  const lines=[...GUEST_LINES[char]].sort(()=>Math.random()-0.5).slice(0,2);
+  render();
+  showDialogue(char,lines,()=>{
+    log(`🍽️ 米菈接待了${CHAR_INFO[char].name}，賺了 <b>${g}</b> 金幣，聲望 +1。`); render();
+  });
+}
+function innBuy(){
+  if(!spendAp(1))return; S.gold-=20; S.food+=6;
+  GameAudio.sfx("coin"); log("🛒 米菈去市集採購，食材 +6。"); render();
+}
+function innUpgrade(){
+  const cost=70+(S.innLv-1)*60;
+  if(!spendAp(1))return; S.gold-=cost; S.innLv++;
+  GameAudio.sfx("levelup");
+  log(`🔨 星塵旅店升級到 <b>Lv.${S.innLv}</b>！大廳變得更溫馨了。`); render();
+}
+function innTrain(){
+  if(!spendAp(1))return; gainExp(12);
+  if(Math.random()<0.35){ S.atk+=1; log("🏋️ 訓練有成，米菈攻擊 +1！"); }
+  else log("🏋️ 米菈在庭院揮舞法杖，經驗 +12。");
+  render();
+}
+function innRest(){
+  if(!spendAp(1))return; heal(18);
+  GameAudio.sfx("heal"); log("🛏️ 米菈小睡片刻，生命回復 18。"); render();
+}
+function endDay(){
+  S.day++; S.ap=3; heal(8); S.pos="inn";
+  log(`<span class="day">🌙 第 ${S.day} 天開始了。</span> 米菈伸了個懶腰：「今天也要加油！」`);
+  render();
+}
+
+/* ============ 地圖與事件 ============ */
+function travel(id){
+  const n=NODES.find(x=>x.id===id);
+  if(id==="inn"){ S.pos="inn"; S.view="inn"; log("🏠 米菈回到了星塵旅店。"); render(); return; }
+  if(!spendAp(1)){ render(); return; }
+  S.pos=id;
+  if(n.kind==="battle") startBattle(n);
+  else showEvent(n);
+  render();
+}
+function showEvent(node){
+  const ev=EVENTS[rnd(0,EVENTS.length-1)];
+  showModal(ev.title, ev.text, ev.choices.map(c=>({
+    t:c.t, d:c.d, disabled:c.can&&!c.can(S),
+    run:()=>{
+      const msg=c.run(S);
+      if(!S.cleared.includes(node.id)) S.cleared.push(node.id);
+      log(`✨ <b>${ev.title}</b>：${msg}`); render();
+    }})));
+}
+
+/* ============ 角色對話（表情圖層＋眨眼） ============ */
+const CHAR_INFO={
+ knight:{name:"巴頓",title:"鐵壁騎士"},archer:{name:"希爾",title:"精靈射手"},
+ priest:{name:"諾艾爾",title:"太陽祭司"},mage:{name:"伊格尼",title:"火焰法師"},
+ vera:{name:"薇拉",title:"暗影刺客"},freya:{name:"芙蕾雅",title:"女武神槍姬"},
+ rosa:{name:"蘿莎",title:"薔薇魔女"},yukino:{name:"雪乃",title:"冰結巫女"},
+ kane:{name:"凱恩",title:"獸王馴獸師"},serena:{name:"塞蕾娜",title:"海盜船長"},
+ otto:{name:"奧托",title:"矮人工程師"}};
+const GUEST_LINES={
+ knight:[["normal","這間旅店的壁爐真暖和，讓我想起騎士團的冬天。"],["smile","米菈的手藝又進步了！這燉菜我能吃三碗。"],["surprise","什麼？邊境最近有魔物出沒？需要我巡邏嗎？"]],
+ archer:[["normal","森林裡的風告訴我，今晚會是個好夜晚。"],["smile","謝謝招待，精靈族的茶點也比不上這裡的蜂蜜蛋糕。"],["headL","嗯？窗外好像有我認識的鳥兒飛過。"]],
+ priest:[["smile","太陽神的祝福與這間旅店同在。"],["normal","米菈，累了就休息，身體是遠征的本錢喔。"],["closed","讓我為今天的客人祈禱……願旅途平安。"]],
+ mage:[["normal","哼，這裡的酒還算入得了我的眼。"],["angry","誰把我的法杖拿去當柴燒了？！"],["smile","哈哈！痛快！再來一杯！"]],
+ vera:[["normal","……這裡的角落位置不錯，看得見所有出口。"],["smile","別誤會，我只是路過。……餐點很好吃。"],["headR","有人在看我們。……沒事，是貓。"]],
+ freya:[["normal","天穹之下，這間旅店是少數讓我放鬆的地方。"],["smile","米菈，你的笑容比晨光還耀眼。"],["surprise","剛才那道星光是……遠征的徵兆嗎？"]],
+ rosa:[["smile","親愛的，今天的薔薇茶泡得恰到好處呢。"],["normal","我新調了藥劑，睡前喝一口，保證好夢。"],["angry","誰動了我的藥草櫃？那可是劇毒……開玩笑的。"]],
+ yukino:[["normal","雪的聲音……今晚很安靜呢。"],["smile","熱湯很好喝，身體都暖起來了。"],["closed","神社的冬天比這裡冷多了，這裡像春天。"]],
+ kane:[["normal","疾風說這裡的肉乾是全邊境最好的。"],["smile","哈哈，疾風都搖尾巴了，看來很滿意！"],["surprise","等等，疾風聞到什麼了？……是烤雞的味道。"]],
+ serena:[["smile","喲，米菈！來杯朗姆酒，慶祝我又活著靠岸！"],["normal","海上的星星和這裡的一樣亮呢。"],["angry","哪個不長眼的敢在星塵旅店鬧事？問過我的刀沒有！"]],
+ otto:[["normal","這壁爐的煙囪設計不錯，老夫給八分。"],["smile","哈哈哈！這麥酒夠勁！再來一桶！"],["surprise","什麼？！你說地下室有古代機關？帶老夫去看看！"]]};
+let blinkTimer=null,curExpr="normal",curChar=null;
+const LAYER_SRC={
+ knight:{normal:"assets/layers/knight/normal.png",closed:"assets/layers/knight/closed.png",smile:"assets/layers/knight/smile.png",surprise:"assets/layers/knight/surprise.png",angry:"assets/layers/knight/angry.png",headL:"assets/layers/knight/headL.png",headR:"assets/layers/knight/headR.png"},
+ archer:{normal:"assets/layers/archer/normal.png",closed:"assets/layers/archer/closed.png",smile:"assets/layers/archer/smile.png",surprise:"assets/layers/archer/surprise.png",angry:"assets/layers/archer/angry.png",headL:"assets/layers/archer/headL.png",headR:"assets/layers/archer/headR.png"},
+ priest:{normal:"assets/layers/priest/normal.png",closed:"assets/layers/priest/closed.png",smile:"assets/layers/priest/smile.png",surprise:"assets/layers/priest/surprise.png",angry:"assets/layers/priest/angry.png",headL:"assets/layers/priest/headL.png",headR:"assets/layers/priest/headR.png"},
+ mage:{normal:"assets/layers/mage/normal.png",closed:"assets/layers/mage/closed.png",smile:"assets/layers/mage/smile.png",surprise:"assets/layers/mage/surprise.png",angry:"assets/layers/mage/angry.png",headL:"assets/layers/mage/headL.png",headR:"assets/layers/mage/headR.png"},
+ vera:{normal:"assets/layers/vera/normal.png",closed:"assets/layers/vera/closed.png",smile:"assets/layers/vera/smile.png",surprise:"assets/layers/vera/surprise.png",angry:"assets/layers/vera/angry.png",headL:"assets/layers/vera/headL.png",headR:"assets/layers/vera/headR.png"},
+ freya:{normal:"assets/layers/freya/normal.png",closed:"assets/layers/freya/closed.png",smile:"assets/layers/freya/smile.png",surprise:"assets/layers/freya/surprise.png",angry:"assets/layers/freya/angry.png",headL:"assets/layers/freya/headL.png",headR:"assets/layers/freya/headR.png"},
+ rosa:{normal:"assets/layers/rosa/normal.png",closed:"assets/layers/rosa/closed.png",smile:"assets/layers/rosa/smile.png",surprise:"assets/layers/rosa/surprise.png",angry:"assets/layers/rosa/angry.png",headL:"assets/layers/rosa/headL.png",headR:"assets/layers/rosa/headR.png"},
+ yukino:{normal:"assets/layers/yukino/normal.png",closed:"assets/layers/yukino/closed.png",smile:"assets/layers/yukino/smile.png",surprise:"assets/layers/yukino/surprise.png",angry:"assets/layers/yukino/angry.png",headL:"assets/layers/yukino/headL.png",headR:"assets/layers/yukino/headR.png"},
+ kane:{normal:"assets/layers/kane/normal.png",closed:"assets/layers/kane/closed.png",smile:"assets/layers/kane/smile.png",surprise:"assets/layers/kane/surprise.png",angry:"assets/layers/kane/angry.png",headL:"assets/layers/kane/headL.png",headR:"assets/layers/kane/headR.png"},
+ serena:{normal:"assets/layers/serena/normal.png",closed:"assets/layers/serena/closed.png",smile:"assets/layers/serena/smile.png",surprise:"assets/layers/serena/surprise.png",angry:"assets/layers/serena/angry.png",headL:"assets/layers/serena/headL.png",headR:"assets/layers/serena/headR.png"},
+ otto:{normal:"assets/layers/otto/normal.png",closed:"assets/layers/otto/closed.png",smile:"assets/layers/otto/smile.png",surprise:"assets/layers/otto/surprise.png",angry:"assets/layers/otto/angry.png",headL:"assets/layers/otto/headL.png",headR:"assets/layers/otto/headR.png"}};
+function layerSrc(char,expr){return LAYER_SRC[char][expr];}
+function setExpr(expr){
+  curExpr=expr;
+  if(curChar) $("modalImg").src=layerSrc(curChar,expr);
+}
+function startBlink(){
+  stopBlink();
+  const loop=()=>{
+    if(curChar&&curExpr!=="closed"){
+      const prev=curExpr;
+      $("modalImg").src=layerSrc(curChar,"closed");
+      setTimeout(()=>{ if(curChar) $("modalImg").src=layerSrc(curChar,prev); },140);
+    }
+    blinkTimer=setTimeout(loop,2400+Math.random()*2200);
+  };
+  blinkTimer=setTimeout(loop,1800);
+}
+function stopBlink(){ if(blinkTimer){clearTimeout(blinkTimer);blinkTimer=null;} }
+function showDialogue(char,lines,onDone){
+  curChar=char;
+  const info=CHAR_INFO[char];
+  let i=0;
+  const renderLine=()=>{
+    const [expr,text]=lines[i];
+    setExpr(expr);
+    $("modalTitle").textContent=info.name+"・"+info.title;
+    $("modalText").textContent=text;
+    $("modalChoices").innerHTML="";
+    const b=document.createElement("button"); b.className="choice";
+    b.textContent=i<lines.length-1?"繼續 ▸":"結束對話";
+    b.onclick=()=>{
+      i++;
+      if(i<lines.length) renderLine();
+      else{ stopBlink(); curChar=null; $("modalBg").classList.remove("show"); onDone&&onDone(); }
+    };
+    $("modalChoices").appendChild(b);
+  };
+  $("modalBg").classList.add("show");
+  renderLine(); startBlink();
+}
+function innChat(){
+  const chars=Object.keys(CHAR_INFO);
+  const char=chars[rnd(0,chars.length-1)];
+  const lines=[...GUEST_LINES[char]].sort(()=>Math.random()-0.5).slice(0,2);
+  showDialogue(char,lines,()=>{ log("💬 米菈和"+CHAR_INFO[char].name+"聊了一會兒。"); render(); });
+}
+
+function showModal(title,text,choices){
+  stopBlink();curChar=null;$("modalImg").src="assets/heroine_mira_bust.png";
+  $("modalTitle").textContent=title;
+  $("modalText").textContent=text;
+  $("modalChoices").innerHTML="";
+  choices.forEach(c=>{
+    const b=document.createElement("button"); b.className="choice"; b.disabled=!!c.disabled;
+    b.innerHTML=c.t+(c.d?`<small>${c.d}</small>`:"");
+    b.onclick=()=>{ $("modalBg").classList.remove("show"); c.run&&c.run(); };
+    $("modalChoices").appendChild(b);
+  });
+  $("modalBg").classList.add("show");
+}
+function showLevelUp(){
+  GameAudio.sfx("levelup");
+  showModal(`🎉 米菈升級到 Lv.${S.level}！`,
+    "星塵之力在體內流轉，生命上限 +8。選擇一項成長：",
+    [
+      {t:"⚔️ 攻擊強化",d:"攻擊 +2（所有攻擊牌傷害提升）",run:()=>{S.atk+=2;log("⚔️ 米菈攻擊 +2！");render();}},
+      {t:"❤️ 體魄強化",d:"生命上限 +14 並回復 14",run:()=>{S.maxHp+=14;heal(14);log("❤️ 米菈生命上限 +14！");render();}},
+      {t:"🂠 加入絕技「星辰綻放」",d:"3 費，造成 "+(19+S.atk)+" 傷害並回復 5",run:()=>{S.deck.push("nova");log("🂠 牌組加入「星辰綻放」！");render();}},
+    ]);
+}
+
+/* ============ 戰鬥 ============ */
+function shuffle(a){ for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; }
+function startBattle(node){
+  const base=ENEMIES[node.enemy];
+  const scale=1+Math.floor((S.day-1)/3)*0.12+(S.cleared.includes(node.id)?0.15:0);
+  const hp=Math.round(base.hp*scale);
+  B={node:node.id,place:node.name,enemy:base,ehp:hp,emax:hp,block:0,energy:3,turn:1,
+     draw:shuffle([...S.deck]),hand:[],discard:[],intent:0,over:false};
+  rollIntent(); drawCards(4);
+  S.view="battle";
+  log(`⚔️ 在<b>${node.name}</b>遭遇了 <b>${base.name}</b>！`);
+}
+function rollIntent(){ B.intent=rnd(B.enemy.atk[0],B.enemy.atk[1]); }
+function drawCards(n){
+  for(let i=0;i<n;i++){
+    if(!B.draw.length){ B.draw=shuffle(B.discard); B.discard=[]; }
+    if(B.draw.length) B.hand.push(B.draw.pop());
+  }
+}
+function floatNum(text,color,target){
+  const box=$(target); if(!box)return;
+  const el=document.createElement("div"); el.className="float-num"; el.textContent=text; el.style.color=color;
+  el.style.left="45%"; el.style.top="30%"; box.style.position="relative"; box.appendChild(el);
+  setTimeout(()=>el.remove(),1000);
+}
+function dealDamage(n){
+  B.ehp-=n;
+  const img=$("heroineImg"); img.classList.remove("lunge"); void img.offsetWidth; img.classList.add("lunge");
+  const art=$("enemyArt"); if(art){ art.classList.remove("hit"); void art.offsetWidth; art.classList.add("hit"); }
+  floatNum("-"+n,"#ffd76a","enemyBox");
+  log(`⭐ 米菈造成 <b>${n}</b> 點傷害！`);
+}
+function playCard(i){
+  if(!B||B.over)return;
+  const id=B.hand[i], c=CARDS[id];
+  if(B.energy<c.cost)return;
+  B.energy-=c.cost; B.hand.splice(i,1); B.discard.push(id);
+  GameAudio.sfx(id==="heal"?"heal":"hit");
+  const hi=$("heroineImg");hi.src=id==="nova"?"assets/mira_ult.png":"assets/mira_attack.png";
+  setTimeout(()=>{hi.src="assets/heroine_mira_full.png";},650);
+  c.play(S,B);
+  if(B.ehp<=0){ winBattle(); }
+  render();
+}
+function endTurn(){
+  if(!B||B.over)return;
+  B.discard.push(...B.hand); B.hand=[];
+  let dmg=B.intent;
+  const blocked=Math.min(B.block,dmg); B.block-=blocked; dmg-=blocked;
+  S.hp-=dmg; clampHp();
+  const img=$("heroineImg"); img.classList.remove("hurt"); void img.offsetWidth; img.classList.add("hurt");
+  log(`💥 ${B.enemy.name} 攻擊！${blocked?`格擋抵消 ${blocked} 點，`:""}米菈受到 <b>${dmg}</b> 點傷害。`);
+  if(S.hp<=0){ loseBattle(); render(); return; }
+  B.turn++; B.energy=3; B.block=0; rollIntent(); drawCards(4);
+  render();
+}
+function winBattle(){
+  B.over=true;
+  const e=B.enemy;
+  const gold=rnd(e.gold[0],e.gold[1]);
+  S.gold+=gold; S.food+=e.food;
+  const first=!S.cleared.includes(B.node);
+  if(first) S.cleared.push(B.node);
+  GameAudio.sfx("victory");
+  const hi=$("heroineImg");hi.src="assets/mira_victory.png";
+  setTimeout(()=>{hi.src="assets/heroine_mira_full.png";},2200);
+  log(`🏆 擊敗 <b>${e.name}</b>！獲得 ${gold} 金幣、食材 +${e.food}、經驗 +${e.exp}${first?"，新地點已解鎖":""}。`);
+  gainExp(e.exp);
+  const nodeId=B.node; B=null; S.view="map";
+  if(nodeId==="peak"&&first){
+    setTimeout(()=>showModal("⭐ 星墜之巔的真相",
+      "影子米菈消散前輕聲說：「旅店就拜託妳了……」\n原來她是初代店主留下的星塵殘影，守護著這片土地。\n米菈握緊法杖，望向山下的小鎮燈火——她的故事，才正要開始。\n（原型主線完成！可以繼續經營、探索與變強）",
+      [{t:"回到旅店，繼續經營",run:()=>{S.view="inn";render();}}]),400);
+  }
+}
+function loseBattle(){
+  B=null; S.view="inn"; S.pos="inn";
+  const lost=Math.floor(S.gold*0.1); S.gold-=lost;
+  S.hp=Math.max(1,Math.floor(S.maxHp*0.3)); S.day++; S.ap=3;
+  GameAudio.sfx("defeat");
+  log(`🌧️ 米菈被擊退，拖著疲憊的身體回到旅店，遺失了 ${lost} 金幣。休息一晚後再出發吧。`);
+}
+
+/* ============ 啟動 ============ */
+document.querySelectorAll(".tab").forEach(t=>{
+  t.onclick=()=>{ if(t.dataset.view==="battle"&&!B)return; S.view=t.dataset.view; render(); };
+});
+document.addEventListener("pointerdown",()=>{if(!audioOn){audioOn=true;GameAudio.startBgm(S.view==="battle"?"battle":"inn");}});
+$("musicBtn").onclick=()=>{audioOn=true;const m=GameAudio.toggleMute();
+  $("musicBtn").textContent=m?"🔇 音樂：關":"🔊 音樂：開";
+  if(!m)GameAudio.startBgm(S.view==="battle"?"battle":"inn");};
+$("resetBtn").onclick=()=>{
+  if(confirm("確定要刪除進度，重新開始嗎？")){
+    localStorage.removeItem(SAVE_KEY); S=newState(); B=null;
+    $("log").innerHTML=""; intro(); render();
+  }
+};
+function intro(){
+  log(`<span class="day">🌅 第 1 天。</span> 米菈繼承了邊境的星塵旅店。經營、探索、戰鬥——讓旅店重新熱鬧起來吧！`);
+  if(!S.started){
+    S.started=true;
+    showModal("星塵旅店：米菈的遠征",
+      "我是米菈，星塵旅店的新主人，也是星塵遠征隊的隊長！\n\n每天有 3 點行動力：\n🏠 在旅店接待客人賺錢、升級設施\n🗺️ 去地圖探索，觸發事件、採集食材\n⚔️ 用卡牌戰鬥擊敗魔物，升級變強\n\n目標是登上星墜之巔，解開影子的祕密。出發吧！",
+      [{t:"開始經營與遠征！",run:()=>render()}]);
+  }
+}
+intro();
+render();
+// ---- 米菈多圖層擬 Live2D（旅店主畫面）----
+(function(){
+  const imgEl = document.getElementById("heroineImg");
+  if (!imgEl) return;
+  const cv = document.createElement("canvas");
+  cv.width = 380; cv.height = 470; cv.id = "miraLive2d";
+  cv.style.cssText = "height:460px;max-width:100%;cursor:pointer";
+  imgEl.style.display = "none";
+  imgEl.parentNode.insertBefore(cv, imgEl);
+  const ctx = cv.getContext("2d");
+  const TEX = { normal:"assets/heroine_mira_full.png", closed:"assets/mira_expr_closed.png",
+    smile:"assets/mira_expr_smile.png", headL:"assets/mira_head_l.png", headR:"assets/mira_head_r.png",
+    nobangs:"assets/mira_nobangs.png", bangs:"assets/mira_bangs.png",
+    attack:"assets/mira_attack.png", ult:"assets/mira_ult.png", victory:"assets/mira_victory.png" };
+  const tex = {};
+  Object.entries(TEX).forEach(([k,v]) => { const i = new Image(); i.src = v; tex[k] = i; });
+  let pose = "normal", mouse = {x:0,y:0}, bounce = 0, bounceV = 0;
+  let nextBlink = 2.2, blinkUntil = 0, smileUntil = 0;
+  // 攔截既有程式的立繪切換（攻擊／大招／勝利）
+  new MutationObserver(() => {
+    const s = imgEl.getAttribute("src") || "";
+    pose = s.includes("mira_ult") ? "ult" : s.includes("mira_attack") ? "attack"
+         : s.includes("mira_victory") ? "victory" : "normal";
+    if (pose !== "normal") bounceV = -5;
+  }).observe(imgEl, { attributes:true, attributeFilter:["src"] });
+  cv.addEventListener("mousemove", e => { const r = cv.getBoundingClientRect();
+    mouse.x = ((e.clientX - r.left) / r.width - .5) * 2;
+    mouse.y = ((e.clientY - r.top) / r.height - .5) * 2; });
+  cv.addEventListener("click", () => { bounceV = -7; smileUntil = performance.now()/1000 + 1.6; });
+  const COLS = 16, ROWS = 24, RX = 35, RY = 6, RW = 310, RH = 452;
+  function vertex(cx, cy, t, extra) {
+    const fx = cx / COLS, fy = cy / ROWS;
+    let x = RX + fx * RW, y = RY + fy * RH;
+    const side = Math.abs(fx - .5) * 2;
+    const chest = Math.exp(-Math.pow((fy - .30) / .13, 2));
+    y -= Math.sin(t * 1.6) * 2.2 * chest;
+    x += (fx - .5) * Math.sin(t * 1.6) * 3 * chest;
+    y += Math.sin(t * 1.6) * 1.2;
+    const hair = Math.max(0, 1 - fy / .5) * (.35 + .65 * side);
+    x += Math.sin(t * 1.15 + fy * 7) * 4.5 * hair;
+    const skirt = Math.exp(-Math.pow((fy - .68) / .16, 2)) * (.3 + .7 * side);
+    x += Math.sin(t * .95 + 2 + fy * 5) * 3.5 * skirt;
+    const head = Math.max(0, 1 - fy / .34);
+    x += mouse.x * 10 * head * head;
+    y += mouse.y * 6 * head * head;
+    if (extra) { const w = Math.max(0, 1 - fy / .3); x += extra * w * w; }
+    if (bounce !== 0) { const w = Math.max(0, 1 - fy / .8);
+      y += bounce * 12 * w; x += (fx - .5) * bounce * 7 * w; }
+    return [x, y];
+  }
+  function tri(im, p0, p1, p2, u0, v0, u1, v1, u2, v2) {
+    const den = (u1-u0)*(v2-v0) - (u2-u0)*(v1-v0); if (!den) return;
+    const a = ((p1[0]-p0[0])*(v2-v0) - (p2[0]-p0[0])*(v1-v0)) / den;
+    const b = ((p2[0]-p0[0])*(u1-u0) - (p1[0]-p0[0])*(u2-u0)) / den;
+    const c = ((p1[1]-p0[1])*(v2-v0) - (p2[1]-p0[1])*(v1-v0)) / den;
+    const d = ((p2[1]-p0[1])*(u1-u0) - (p1[1]-p0[1])*(u2-u0)) / den;
+    ctx.save();
+    ctx.beginPath(); ctx.moveTo(p0[0],p0[1]); ctx.lineTo(p1[0],p1[1]); ctx.lineTo(p2[0],p2[1]);
+    ctx.closePath(); ctx.clip();
+    ctx.setTransform(a,c,b,d, p0[0]-a*u0-b*v0, p0[1]-c*u0-d*v0);
+    ctx.drawImage(im, 0, 0);
+    ctx.restore();
+  }
+  function drawMesh(im, t, extra) {
+    if (!im || !im.complete || !im.naturalWidth) return;
+    const pts = [];
+    for (let cy = 0; cy <= ROWS; cy++) { pts.push([]);
+      for (let cx = 0; cx <= COLS; cx++) pts[cy].push(vertex(cx, cy, t, extra)); }
+    const iw = im.naturalWidth, ih = im.naturalHeight;
+    for (let cy = 0; cy < ROWS; cy++) for (let cx = 0; cx < COLS; cx++) {
+      const u0=cx/COLS*iw, u1=(cx+1)/COLS*iw, v0=cy/ROWS*ih, v1=(cy+1)/ROWS*ih;
+      tri(im, pts[cy][cx], pts[cy][cx+1], pts[cy+1][cx], u0,v0,u1,v0,u0,v1);
+      tri(im, pts[cy][cx+1], pts[cy+1][cx+1], pts[cy+1][cx], u1,v0,u1,v1,u0,v1);
+    }
+    ctx.setTransform(1,0,0,1,0,0);
+  }
+  function frame(now) {
+    const t = now / 1000;
+    bounceV += (-bounce * 90 - bounceV * 7) * .016;
+    bounce += bounceV * .016;
+    ctx.setTransform(1,0,0,1,0,0);
+    ctx.clearRect(0, 0, 380, 470);
+    if (t > nextBlink) { blinkUntil = t + .13; nextBlink = t + 2.4 + Math.random() * 2.2; }
+    let want = pose;
+    if (pose === "normal") {
+      if (t < blinkUntil) want = "closed";
+      else if (t < smileUntil) want = "smile";
+      else if (mouse.x < -.5) want = "headL";
+      else if (mouse.x > .5) want = "headR";
+      else want = "nobangs";
+    }
+    drawMesh(tex[want], t, 0);
+    if (want === "nobangs")
+      drawMesh(tex.bangs, t, Math.sin(t * 1.7) * 5 + mouse.x * 4);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+
+</script>
+</body>
+</html>
