@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>米菈・骨架動畫 Demo（Spine 式）</title>
+<style>
+  body{margin:0;font-family:"Noto Sans TC",system-ui,sans-serif;background:linear-gradient(#274b73,#7fb2d9 55%,#a8c69a);color:#fff;text-align:center;min-height:100vh}
+  h1{font-size:21px;margin:16px 0 4px;text-shadow:0 2px 8px rgba(0,0,0,.4)}
+  .sub{opacity:.92;font-size:13.5px;line-height:1.7;margin:0 12px}
+  canvas{display:block;margin:6px auto;max-width:96vw}
+  .controls{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:8px}
+  button{border:1px solid rgba(255,255,255,.5);background:rgba(10,26,44,.55);color:#fff;
+    border-radius:999px;padding:8px 15px;font-size:14px;cursor:pointer}
+  button.on{background:#e8b84b;color:#33240a;font-weight:800}
+  .note{font-size:12.5px;opacity:.85;line-height:1.8;margin:10px 14px 22px}
+</style></head><body>
+<h1>✦ 米菈・骨架動畫 Demo</h1>
+<p class="sub">公主連結的戰鬥角色就是這樣做的：把 Q 版拆成零件（頭／軀幹／腿／持杖手臂），<br>
+綁上骨架，用骨骼旋轉＋關鍵幀曲線驅動待機、跑步、攻擊——不是換圖。</p>
+<canvas id="cv" width="560" height="520"></canvas>
+<div class="controls">
+  <button class="anim on" data-a="idle">待機</button>
+  <button class="anim" data-a="run">跑步</button>
+  <button class="anim" data-a="attack">攻擊</button>
+  <button class="anim" data-a="ult">大招</button>
+  <button class="anim" data-a="hurt">受擊</button>
+  <button id="bBone">🦴 顯示骨架</button>
+</div>
+<p class="note">零件由 Q 版圖以軟遮罩切分（正式製作會像 Spine 一樣分圖層繪製並補齊遮擋面）。<br>
+骨架層級：根節點（位移彈跳）→ 腿／軀幹 → 頭（延遲擺動）／持杖手臂（揮擊）。</p>
+<script>
+const PARTS = __META__;
+const imgs = {};
+Object.entries(PARTS).forEach(([k,v]) => { const i = new Image(); i.src = v.uri; imgs[k] = i; });
+const cv = document.getElementById("cv"), ctx = cv.getContext("2d");
+let anim = "idle", animT = 0, showBone = false;
+// 骨骼定義：pivot 為原圖座標，parent 決定繼承變換
+const BONES = {
+  legs:  { pivot:[470,1010], parent:null },
+  torso: { pivot:[470,1040], parent:null },
+  head:  { pivot:[465,745],  parent:"torso" },
+  staff: { pivot:[655,855],  parent:"torso" },
+};
+const S = 0.30, OX = 118, OY = 38; // 原圖 -> 畫布縮放與偏移
+function pose(t) {
+  // 回傳每根骨骼的 {rot(deg), x, y}（原圖座標系位移）
+  const p = { legs:{rot:0,x:0,y:0}, torso:{rot:0,x:0,y:0},
+              head:{rot:0,x:0,y:0}, staff:{rot:0,x:0,y:0}, root:{x:0,y:0} };
+  if (anim === "idle") {
+    const b = Math.sin(t*2.6);
+    p.root.y = -Math.abs(b)*10; p.torso.rot = b*1.6;
+    p.head.rot = Math.sin(t*2.6-0.7)*3.2; p.staff.rot = Math.sin(t*2.6-1.1)*4;
+    p.legs.rot = b*0.8;
+  } else if (anim === "run") {
+    const b = Math.sin(t*11);
+    p.root.y = -Math.abs(Math.cos(t*11))*26; p.root.x = 14;
+    p.torso.rot = 7 + b*3; p.head.rot = -5 + Math.sin(t*11-0.8)*4.5;
+    p.staff.rot = -16 + b*13; p.legs.rot = b*7;
+  } else if (anim === "attack") {
+    const k = (t % 1.15) / 1.15;
+    const swing = k<0.3 ? -38*(k/0.3) : k<0.5 ? -38+95*((k-0.3)/0.2) : 57*(1-(k-0.5)/0.5);
+    p.staff.rot = swing;
+    p.root.x = k<0.3 ? -16*(k/0.3) : k<0.5 ? -16+86*((k-0.3)/0.2) : 70*(1-(k-0.5)/0.5);
+    p.torso.rot = k<0.3 ? -7*(k/0.3) : k<0.5 ? 13 : 13*(1-(k-0.5)/0.5);
+    p.head.rot = -p.torso.rot*0.55; p.root.y = -Math.sin(Math.min(k*1.6,1)*Math.PI)*16;
+  } else if (anim === "ult") {
+    const k = (t % 1.7) / 1.7;
+    const raise = k<0.35 ? k/0.35 : k<0.75 ? 1 : 1-(k-0.75)/0.25;
+    p.staff.rot = -128*raise; p.root.y = -Math.sin(raise*Math.PI)*95;
+    p.torso.rot = -6*raise; p.head.rot = 8*raise; p.legs.rot = 5*raise;
+  } else if (anim === "hurt") {
+    const k = (t % 0.9) / 0.9, d = Math.exp(-k*5)*Math.sin(k*22);
+    p.root.x = -34*Math.exp(-k*4); p.torso.rot = -11*d - 6*Math.exp(-k*4);
+    p.head.rot = 13*d; p.staff.rot = 18*d;
+  }
+  return p;
+}
+function drawPart(name, p, parentRot) {
+  const img = imgs[name], meta = PARTS[name];
+  if (!img.complete || !img.naturalWidth) return;
+  const [bx, by, bx2, by2] = meta.bbox;
+  const [px, py] = BONES[name].pivot;
+  ctx.save();
+  ctx.translate(OX + (px + p.root.x) * S, OY + (py + p.root.y) * S);
+  ctx.rotate((parentRot + p[name].rot) * Math.PI / 180);
+  ctx.translate(p[name].x * S, p[name].y * S);
+  ctx.drawImage(img, (bx - px) * S, (by - py) * S, (bx2 - bx) * S, (by2 - by) * S);
+  ctx.restore();
+  if (showBone) {
+    ctx.save();
+    ctx.fillStyle = "#ff5470"; ctx.strokeStyle = "#ff5470"; ctx.lineWidth = 2.5;
+    const cx = OX + (px + p.root.x) * S, cy = OY + (py + p.root.y) * S;
+    const a = (parentRot + p[name].rot - 90) * Math.PI / 180;
+    ctx.beginPath(); ctx.moveTo(cx, cy);
+    ctx.lineTo(cx + Math.cos(a)*46, cy + Math.sin(a)*46); ctx.stroke();
+    ctx.beginPath(); ctx.arc(cx, cy, 6, 0, 7); ctx.fill();
+    ctx.fillStyle = "#fff"; ctx.font = "bold 13px sans-serif";
+    ctx.fillText(name, cx + 10, cy - 8);
+    ctx.restore();
+  }
+}
+let last = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (now - last) / 1000 || 0.016); last = now;
+  animT += dt;
+  const p = pose(animT);
+  ctx.clearRect(0, 0, 560, 520);
+  // 地面與影子
+  ctx.fillStyle = "rgba(30,60,35,.35)";
+  ctx.beginPath(); ctx.ellipse(280 + p.root.x*S, 492, 105 - Math.abs(p.root.y)*0.18, 17, 0, 0, 7); ctx.fill();
+  drawPart("legs", p, 0);
+  drawPart("torso", p, 0);
+  drawPart("staff", p, p.torso.rot);
+  drawPart("head", p, p.torso.rot);
+}
+requestAnimationFrame(frame);
+document.querySelectorAll(".anim").forEach(b => b.onclick = () => {
+  anim = b.dataset.a; animT = 0;
+  document.querySelectorAll(".anim").forEach(c => c.classList.toggle("on", c === b));
+});
+document.getElementById("bBone").onclick = e => {
+  showBone = !showBone; e.target.classList.toggle("on", showBone); };
+</script>
+</body></html>
