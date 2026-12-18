@@ -1,0 +1,806 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>星塵傳奇：自動戰鬥 Demo</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;color:#eaf2f8;min-height:100vh;
+    background:linear-gradient(170deg,#0a1428,#12263f 60%,#0a1a2e);padding:14px}
+  .wrap{max-width:1060px;margin:0 auto}
+  header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px}
+  h1{font-size:24px;letter-spacing:2px} h1 .s{color:#e8b84b}
+  .sub{color:#9fb4c8;font-size:13px;margin-top:2px}
+  .controls{display:flex;gap:8px;flex-wrap:wrap}
+  .btn{background:#17334f;color:#eaf2f8;border:1px solid rgba(232,184,75,.4);border-radius:999px;
+    padding:8px 18px;font-size:14px;cursor:pointer;font-family:inherit}
+  .btn:hover{border-color:#e8b84b}
+  .btn.on{background:linear-gradient(135deg,#1b8a8f,#0f5e66)}
+  .btn.gold{background:linear-gradient(135deg,#e8b84b,#c98f2b);color:#2a1c05;font-weight:700;border:none}
+  .arena{position:relative;height:460px;border-radius:18px;overflow:hidden;border:1px solid rgba(232,184,75,.4);
+    background:#87b5d9}
+  .arena .layer-far{position:absolute;inset:-8px;z-index:0;
+    background:url("assets/layer_far.webp") center 26%/cover no-repeat;
+    filter:blur(1.2px) saturate(.93) brightness(.99);
+    transform:translateX(calc(var(--cam,0px) * -0.35)) scale(1.05);transition:transform 1.4s ease}
+  .arena .layer-ground{position:absolute;left:-3%;right:-3%;bottom:0;height:58%;z-index:1;
+    background:url("assets/layer_ground.png") center top/cover no-repeat;
+    transform:translateX(calc(var(--cam,0px) * -1));transition:transform 1.4s ease}
+  .arena::after{content:"";position:absolute;inset:0;z-index:40;pointer-events:none;
+    background:linear-gradient(180deg,transparent 84%,rgba(18,46,24,.38) 100%),
+               radial-gradient(120% 90% at 50% 42%,transparent 62%,rgba(8,20,34,.34) 100%)}
+  .arena .motes{position:absolute;inset:0;z-index:26;pointer-events:none;opacity:.55;
+    background-image:radial-gradient(2px 2px at 12% 68%,#fff8d6 50%,transparent 51%),
+      radial-gradient(2px 2px at 34% 78%,#fff8d6 50%,transparent 51%),
+      radial-gradient(2.5px 2.5px at 58% 64%,#fff8d6 50%,transparent 51%),
+      radial-gradient(2px 2px at 76% 80%,#fff8d6 50%,transparent 51%),
+      radial-gradient(2px 2px at 90% 70%,#fff8d6 50%,transparent 51%);
+    animation:motes 7s ease-in-out infinite alternate}
+  @keyframes motes{from{transform:translate(0,0)}to{transform:translate(14px,-10px)}}
+  .arena .mountains{display:none}
+  .arena .ground{display:none;position:absolute;left:0;right:0;bottom:0;height:65%;
+    background:radial-gradient(600px 200px at 50% 115%,rgba(255,230,160,.28),transparent 70%)}
+  .wave-badge{position:absolute;z-index:47;top:12px;left:50%;transform:translateX(-50%);background:rgba(10,22,38,.78);border:1px solid rgba(232,184,75,.55);border-radius:999px;
+    padding:6px 22px;font-weight:700;letter-spacing:3px;font-size:15px}
+  .timer{position:absolute;z-index:47;top:12px;right:14px;background:rgba(10,22,38,.7);
+    border-radius:999px;padding:6px 14px;font-size:14px}
+  .fxburst{position:absolute;width:340px;height:340px;margin:-170px 0 0 -170px;pointer-events:none;z-index:40;mix-blend-mode:screen;animation:fxpop .85s ease-out forwards}
+  @keyframes fxpop{0%{transform:scale(.35) rotate(-8deg);opacity:0}18%{opacity:1}55%{transform:scale(1.05) rotate(3deg);opacity:1}100%{transform:scale(1.25) rotate(6deg);opacity:0}}
+  .unit{position:absolute;width:104px;margin-left:-52px;text-align:center;z-index:10;will-change:left,top;transition:opacity .5s}
+  .unit .art{height:112px;display:flex;align-items:flex-end;justify-content:center;
+    transform:scale(var(--ds,1));transform-origin:50% 100%;
+    filter:saturate(1.06) drop-shadow(0 5px 5px rgba(20,40,20,.35))}
+  @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+  .unit .art svg{height:108px}
+  .unit .art img{height:118px;object-fit:contain}
+  .unit .art canvas.rig{width:128px;height:128px}
+  .unit .art img.pose-attack,.unit .art img.pose-ult{height:134px}
+  .unit.enemy .art{transform:scale(var(--ds,1))}
+  .unit.boss{width:150px;margin-left:-75px}
+  .unit.boss .art{height:158px}.unit.boss .art svg{height:152px}
+  .unit .shadow{width:82px;height:17px;margin:-7px auto 0;border-radius:50%;
+    background:radial-gradient(ellipse at center,rgba(10,26,12,.52) 0%,rgba(10,26,12,.28) 55%,transparent 72%)}
+  .unit .uname{font-size:12px;font-weight:700;text-shadow:0 1px 4px #000;margin-top:2px;letter-spacing:1px}
+  .bars{width:78px;margin:3px auto 0}
+  .bar{height:8px;background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.5);border-radius:99px;overflow:hidden;margin-top:2px}
+  .bar>i{display:block;height:100%;transition:width .18s}
+  .bar.hp>i{background:linear-gradient(90deg,#57d95e,#a4e85c)}
+  .unit.enemy .bar.hp>i{background:linear-gradient(90deg,#e2574c,#f0935c)}
+  .bar.en{height:6px}.bar.en>i{background:linear-gradient(90deg,#ffd76a,#ff9d3c)}
+  .unit.dead{opacity:0;pointer-events:none}
+  .unit.dead .art{transform:scale(var(--ds,1)) rotate(-80deg) translateY(18px)}
+  .unit.enemy.dead .art{transform:scaleX(-1) scale(var(--ds,1)) rotate(-80deg) translateY(18px)}
+  .unit.flash .art{filter:brightness(2.2) drop-shadow(0 8px 8px rgba(0,0,0,.35))}
+  .unit.ulting .art{filter:drop-shadow(0 0 18px #ffd76a) brightness(1.25)}
+  .proj{position:absolute;width:16px;height:16px;margin:-8px;border-radius:50%;z-index:20;pointer-events:none;
+    background:radial-gradient(circle at 35% 35%,#fff,#ffd76a 55%,#ff9d3c);box-shadow:0 0 14px #ffd76a}
+  .proj.arrow{width:26px;height:5px;margin:-2px -13px;border-radius:3px;background:linear-gradient(90deg,#8a5a2b,#e8d9b0);box-shadow:none}
+  .proj.dark{background:radial-gradient(circle at 35% 35%,#e6ccff,#9b5de5 55%,#5a2a8a);box-shadow:0 0 14px #9b5de5}
+  .proj.heal{background:radial-gradient(circle at 35% 35%,#fff,#8ef0a8 55%,#2eaa5e);box-shadow:0 0 14px #8ef0a8}
+  .float{position:absolute;z-index:25;font-weight:800;font-size:19px;color:#ffd76a;pointer-events:none;
+    text-shadow:0 2px 5px #000;transform:translate(-50%,-50%);animation:floatUp .95s ease forwards;white-space:nowrap}
+  .float.hurt{color:#ff8a7a}.float.heal{color:#8ef0a8}.float.crit{color:#ffcf3f;font-size:26px}
+  @keyframes floatUp{to{transform:translate(-50%,-190%);opacity:0}}
+  .banner{position:absolute;z-index:45;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;
+    font-size:44px;font-weight:900;letter-spacing:8px;text-shadow:0 4px 24px #000,0 0 40px rgba(232,184,75,.7);
+    opacity:0;transition:opacity .25s;text-align:center;padding:0 20px}
+  .banner.show{opacity:1}
+  .cutin{position:absolute;left:0;right:0;top:34%;z-index:46;pointer-events:none;text-align:center;opacity:0;transition:.2s}
+  .cutin.show{opacity:1}
+  .cutin img{height:210px;object-fit:contain;filter:drop-shadow(0 10px 24px rgba(0,0,0,.6));
+    transform:translateX(-46vw);transition:transform .32s cubic-bezier(.2,1.4,.4,1)}
+  .cutin.show img{transform:translateX(-30vw)}
+  .cutin .who{font-size:20px;letter-spacing:4px;color:#ffd76a;text-shadow:0 2px 10px #000}
+  .cutin .what{font-size:38px;font-weight:900;letter-spacing:6px;text-shadow:0 4px 20px #000,0 0 34px rgba(255,180,60,.8)}
+  .flash{position:absolute;inset:0;background:#fff;opacity:0;z-index:44;pointer-events:none;transition:opacity .45s}
+  .portraits{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-top:12px}
+  @media(max-width:700px){.portraits{grid-template-columns:repeat(5,1fr);gap:6px}.arena{height:400px}}
+  .pcard{position:relative;border-radius:14px;padding:10px 6px 9px;text-align:center;cursor:pointer;font-family:inherit;
+    color:#eaf2f8;background:linear-gradient(170deg,#17334f,#0f2238);border:2px solid rgba(232,184,75,.3);transition:.15s}
+  .pcard .part{height:74px;display:flex;align-items:flex-end;justify-content:center}
+  .pcard .part svg{height:72px}.pcard .part img{height:78px;object-fit:contain}
+  .pcard .pname{font-weight:700;font-size:14px;margin-top:3px}
+  .pcard .prole{font-size:11px;color:#9fb4c8}
+  .pcard .bar{width:88%}
+  .pcard.ready{border-color:#ffd76a;box-shadow:0 0 18px rgba(255,215,106,.75);animation:pulse .8s ease-in-out infinite}
+  @keyframes pulse{50%{transform:translateY(-4px) scale(1.03)}}
+  .pcard.dead{opacity:.35;filter:grayscale(1);cursor:default}
+  .pcard .ult-name{font-size:11px;color:#ffd76a;margin-top:3px;min-height:15px}
+  .log{margin-top:12px;background:rgba(16,30,48,.88);border:1px solid rgba(232,184,75,.3);border-radius:14px;
+    padding:12px 16px;height:118px;overflow-y:auto;font-size:13.5px;line-height:1.85;color:#c7d8e8}
+  .select-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin:14px 0}
+  @media(max-width:700px){.select-grid{grid-template-columns:repeat(2,1fr)}}
+  .scard{background:linear-gradient(170deg,#17334f,#0f2238);border:2px solid rgba(232,184,75,.3);
+    border-radius:14px;padding:10px 6px;color:#eaf2f8;cursor:pointer;font-family:inherit;text-align:center;transition:.15s}
+  .scard img{height:118px;object-fit:contain}
+  .scard .sname{font-weight:700;font-size:15px}
+  .scard .srole{font-size:11.5px;color:#9fb4c8;line-height:1.5}
+  .scard.sel{border-color:#ffd76a;box-shadow:0 0 16px rgba(255,215,106,.55);background:linear-gradient(170deg,#2a4a63,#14304a)}
+  .overlay{position:fixed;inset:0;background:rgba(4,10,20,.72);display:none;align-items:center;justify-content:center;z-index:50;padding:16px}
+  .overlay.show{display:flex}
+  .result{background:linear-gradient(170deg,#17334f,#0f2238);border:1px solid #e8b84b;border-radius:20px;
+    padding:30px 44px;text-align:center}
+  .result .stars{font-size:46px;letter-spacing:8px;color:#ffd76a;text-shadow:0 0 24px rgba(255,215,106,.7)}
+  .result h2{font-size:30px;letter-spacing:6px;margin:8px 0}
+  .result p{color:#9fb4c8;line-height:1.8;margin-bottom:18px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1><span class="s">★</span> 星塵傳奇：自動戰鬥 Demo</h1>
+      <div class="sub">刀塔傳奇式戰鬥：英雄自動攻擊累積能量，能量滿時點頭像（或按 1–5）施放大招。共 3 波敵人。</div>
+    </div>
+    <div class="controls">
+      <button class="btn" id="pauseBtn">⏸ 暫停</button>
+      <button class="btn" id="speedBtn">⏩ 速度 x1</button>
+      <button class="btn" id="autoBtn">🤖 自動大招：關</button>
+      <button class="btn" id="musicBtn">🔊 音樂：開</button>
+      <button class="btn gold" id="restartBtn">↻ 重新開始</button>
+    </div>
+  </header>
+
+  <div class="arena" id="arena">
+    <svg class="mountains" viewBox="0 0 1000 200" preserveAspectRatio="none">
+      <path d="M0 200 L140 60 L260 150 L400 30 L540 140 L680 50 L820 150 L930 70 L1000 130 L1000 200Z" fill="#4a6b8a"/>
+      <path d="M400 30 L440 72 L400 88 L362 70Z M680 50 L712 84 L680 96 L650 82Z" fill="#eef6fc"/>
+    </svg>
+    <div class="layer-far"></div><div class="layer-ground"></div><div class="motes"></div>
+    <div class="wave-badge" id="waveBadge">第 1 / 3 波</div>
+    <div class="timer" id="timer">⏱ 0:00</div>
+    <div id="units"></div>
+    <div id="effects"></div>
+    <div class="flash" id="flash"></div>
+    <div class="cutin" id="cutin"><img id="cutinImg" alt=""><div class="who"></div><div class="what"></div></div>
+    <div class="banner" id="banner"></div>
+  </div>
+
+  <div class="portraits" id="portraits"></div>
+  <div class="log" id="log"></div>
+</div>
+
+<div class="overlay" id="selectOverlay">
+  <div class="result" style="max-width:820px;width:100%">
+    <h2>⚔️ 選擇出戰英雄</h2>
+    <p>從 12 名英雄中選 5 名組成隊伍<br><b id="selectCount"></b></p>
+    <div class="select-grid" id="selectGrid"></div>
+    <button class="btn gold" id="startBtn">出發戰鬥！</button>
+  </div>
+</div>
+
+<div class="overlay" id="overlay">
+  <div class="result">
+    <div class="stars" id="stars">★★★</div>
+    <h2 id="resultTitle">戰鬥勝利！</h2>
+    <p id="resultText"></p>
+    <button class="btn gold" onclick="startBattle()">再戰一場</button>
+  </div>
+</div>
+
+<script src="assets/audio.js"></script>
+<script>
+// ---- 骨架角色渲染（米菈 10 骨 + 隊友 6 骨）----
+const RIG_DEFS = {
+  mira: { order:["braid", "legL", "legR", "armL", "skirt", "torso", "staff", "armR", "head", "hair"],
+    parts:{"braid": "assets/st_mira_braid.png", "legL": "assets/st_mira_legL.png", "legR": "assets/st_mira_legR.png", "armL": "assets/st_mira_armL.png", "skirt": "assets/st_mira_skirt.png", "torso": "assets/st_mira_torso.png", "staff": "assets/st_mira_staff.png", "armR": "assets/st_mira_armR.png", "head": "assets/st_mira_head.png", "hair": "assets/st_mira_hair.png"},
+    bbox:{"braid": [298, 52, 1047, 948], "hair": [399, 92, 1034, 567], "head": [298, 52, 1047, 948], "torso": [574, 595, 845, 928], "skirt": [382, 891, 1009, 1267], "staff": [854, 393, 1238, 1310], "legL": [529, 1036, 769, 1485], "legR": [767, 1042, 945, 1483], "armL": [413, 667, 769, 961], "armR": [767, 680, 1061, 900]},
+    pivot:{"braid": [730, 820], "legL": [650, 1080], "legR": [850, 1080], "armL": [620, 720], "skirt": [700, 950], "torso": [710, 920], "staff": [980, 1050], "armR": [820, 720], "head": [730, 820], "hair": [730, 820]},
+    frame:[300,60,1240,1490] },
+};
+["knight","archer","priest","mage","freya","yukino","kane","serena","otto","vera","rosa"].forEach(h => {
+  RIG_DEFS[h] = { order:["legL","legR","armL","armR","torso","head"], parts:{}, bbox:{}, pivot:{},
+    frame:null };
+});
+const RIG_FRAME = { knight:[75,195,1007,1345], archer:[40,113,880,1411],
+  priest:[58,78,958,1375], mage:[30,82,923,1449],
+  freya:[72, 155, 960, 1369], yukino:[11, 126, 988, 1379],
+  vera:[64, 148, 992, 1370], rosa:[3, 67, 944, 1469],
+  kane:[42, 133, 973, 1423], serena:[42, 109, 932, 1363], otto:[38, 198, 1016, 1382] };
+const RIG_BBOX = {"knight": {"legL": [0, 980, 558, 1536], "legR": [529, 980, 863, 1350], "armL": [156, 681, 380, 971], "armR": [703, 681, 899, 975], "torso": [311, 681, 772, 998], "head": [36, 0, 992, 768], "cape": [140, 500, 940, 1335]}, "archer": {"legL": [163, 999, 476, 1369], "legR": [445, 999, 782, 1414], "armL": [45, 661, 315, 993], "armR": [606, 661, 863, 993], "torso": [253, 661, 668, 1019], "head": [39, 111, 882, 760], "bow": [620, 320, 880, 1255]}, "priest": {"legL": [72, 963, 525, 1378], "legR": [492, 963, 818, 1367], "armL": [117, 653, 353, 958], "armR": [664, 626, 959, 957], "torso": [286, 626, 731, 984], "head": [127, 78, 953, 724], "hair": [118, 168, 898, 1203]}, "mage": {"legL": [74, 1015, 493, 1453], "legR": [461, 1015, 924, 1417], "armL": [76, 659, 322, 1009], "armR": [632, 659, 916, 1009], "torso": [257, 659, 697, 1037], "head": [30, 81, 916, 763]}, "freya": {"legL": [93, 984, 532, 1373], "legR": [501, 984, 878, 1360], "armL": [72, 668, 363, 978], "armR": [670, 668, 789, 978], "torso": [297, 668, 736, 1003], "head": [72, 155, 797, 760], "hair": [172, 285, 860, 1200]}, "yukino": {"legL": [0, 981, 518, 1536], "legR": [482, 981, 990, 1356], "armL": [70, 655, 331, 976], "armR": [669, 699, 893, 976], "torso": [259, 655, 741, 1001], "head": [0, 0, 1024, 750], "hair": [121, 266, 878, 1350]}, "kane": {"legL": [195, 1013, 525, 1391], "legR": [491, 1013, 974, 1427], "armL": [65, 678, 347, 1008], "armR": [669, 680, 962, 1008], "torso": [278, 678, 738, 1034], "head": [40, 132, 762, 776]}, "serena": {"legL": [42, 965, 503, 1366], "legR": [472, 965, 933, 1354], "armL": [104, 639, 333, 960], "armR": [642, 639, 904, 960], "torso": [268, 639, 707, 985], "head": [104, 108, 892, 734]}, "otto": {"legL": [38, 1006, 545, 1384], "legR": [510, 1006, 1018, 1360], "armL": [42, 698, 358, 1001], "armR": [697, 735, 986, 1001], "torso": [286, 698, 769, 1025], "head": [98, 197, 757, 788]}, "vera": {"legL": [64, 982, 545, 1371], "legR": [512, 982, 924, 1371], "armL": [156, 664, 368, 977], "armR": [692, 664, 993, 977], "torso": [299, 664, 758, 1001], "head": [154, 147, 942, 757]}, "rosa": {"legL": [96, 1024, 491, 1471], "legR": [457, 1024, 924, 1468], "armL": [44, 659, 311, 1018], "armR": [637, 659, 947, 1018], "torso": [242, 659, 706, 1046], "head": [0, 67, 912, 766]}};
+Object.entries(RIG_FRAME).forEach(([h,f]) => {
+  const d = RIG_DEFS[h]; d.frame = f;
+  const [x0,y0,x1,y1] = f, cx = (x0+x1)/2;
+  d.pivot = { legL:[cx-(x1-x0)*0.10, y0+(y1-y0)*0.70], legR:[cx+(x1-x0)*0.10, y0+(y1-y0)*0.70],
+    armL:[x0+(x1-x0)*0.28, y0+(y1-y0)*0.46], armR:[x0+(x1-x0)*0.72, y0+(y1-y0)*0.46],
+    torso:[cx, y0+(y1-y0)*0.66], head:[cx, y0+(y1-y0)*0.47] };
+  d.order.forEach(n => { d.parts[n] = {knight:{legL:"assets/rig_knight_legL.png",legR:"assets/rig_knight_legR.png",armL:"assets/rig_knight_armL.png",armR:"assets/rig_knight_armR.png",torso:"assets/rig_knight_torso.png",head:"assets/rig_knight_head.png"},
+    archer:{legL:"assets/rig_archer_legL.png",legR:"assets/rig_archer_legR.png",armL:"assets/rig_archer_armL.png",armR:"assets/rig_archer_armR.png",torso:"assets/rig_archer_torso.png",head:"assets/rig_archer_head.png"},
+    priest:{legL:"assets/rig_priest_legL.png",legR:"assets/rig_priest_legR.png",armL:"assets/rig_priest_armL.png",armR:"assets/rig_priest_armR.png",torso:"assets/rig_priest_torso.png",head:"assets/rig_priest_head.png"},
+    mage:{legL:"assets/rig_mage_legL.png",legR:"assets/rig_mage_legR.png",armL:"assets/rig_mage_armL.png",armR:"assets/rig_mage_armR.png",torso:"assets/rig_mage_torso.png",head:"assets/rig_mage_head.png"},
+    freya:{legL:"assets/rig_freya_legL.png",legR:"assets/rig_freya_legR.png",armL:"assets/rig_freya_armL.png",armR:"assets/rig_freya_armR.png",torso:"assets/rig_freya_torso.png",head:"assets/rig_freya_head.png"},
+    yukino:{legL:"assets/rig_yukino_legL.png",legR:"assets/rig_yukino_legR.png",armL:"assets/rig_yukino_armL.png",armR:"assets/rig_yukino_armR.png",torso:"assets/rig_yukino_torso.png",head:"assets/rig_yukino_head.png"},
+    kane:{legL:"assets/rig_kane_legL.png",legR:"assets/rig_kane_legR.png",armL:"assets/rig_kane_armL.png",armR:"assets/rig_kane_armR.png",torso:"assets/rig_kane_torso.png",head:"assets/rig_kane_head.png"},
+    serena:{legL:"assets/rig_serena_legL.png",legR:"assets/rig_serena_legR.png",armL:"assets/rig_serena_armL.png",armR:"assets/rig_serena_armR.png",torso:"assets/rig_serena_torso.png",head:"assets/rig_serena_head.png"},
+    otto:{legL:"assets/rig_otto_legL.png",legR:"assets/rig_otto_legR.png",armL:"assets/rig_otto_armL.png",armR:"assets/rig_otto_armR.png",torso:"assets/rig_otto_torso.png",head:"assets/rig_otto_head.png"},
+    vera:{legL:"assets/rig_vera_legL.png",legR:"assets/rig_vera_legR.png",armL:"assets/rig_vera_armL.png",armR:"assets/rig_vera_armR.png",torso:"assets/rig_vera_torso.png",head:"assets/rig_vera_head.png"},
+    rosa:{legL:"assets/rig_rosa_legL.png",legR:"assets/rig_rosa_legR.png",armL:"assets/rig_rosa_armL.png",armR:"assets/rig_rosa_armR.png",torso:"assets/rig_rosa_torso.png",head:"assets/rig_rosa_head.png"}}[h][n];
+    d.bbox[n] = RIG_BBOX[h][n]; });
+});
+RIG_DEFS.knight.order = ["cape","legL","legR","armL","armR","torso","head"];
+RIG_DEFS.knight.parts.cape = "assets/rig_knight_cape.png";
+RIG_DEFS.knight.bbox.cape = RIG_BBOX.knight.cape;
+RIG_DEFS.knight.pivot.cape = [540,560];
+RIG_DEFS.yukino.order = ["hair","legL","legR","armL","armR","torso","head"];
+RIG_DEFS.yukino.parts.hair = "assets/rig_yukino_hair.png";
+RIG_DEFS.yukino.bbox.hair = RIG_BBOX.yukino.hair;
+RIG_DEFS.yukino.pivot.hair = [500,715];
+RIG_DEFS.freya.order = ["hair","legL","legR","armL","armR","torso","head"];
+RIG_DEFS.freya.parts.hair = "assets/rig_freya_hair.png";
+RIG_DEFS.freya.bbox.hair = RIG_BBOX.freya.hair;
+RIG_DEFS.freya.pivot.hair = [516,726];
+RIG_DEFS.priest.order = ["hair","legL","legR","armL","armR","torso","head"];
+RIG_DEFS.priest.parts.hair = "assets/rig_priest_hair.png";
+RIG_DEFS.priest.bbox.hair = RIG_BBOX.priest.hair;
+RIG_DEFS.priest.pivot.hair = [508,688];
+RIG_DEFS.archer.order = ["legL","legR","armL","torso","bow","armR","head"];
+RIG_DEFS.archer.parts.bow = "assets/rig_archer_bow.png";
+RIG_DEFS.archer.bbox.bow = RIG_BBOX.archer.bow;
+RIG_DEFS.archer.pivot.bow = [700,760];
+const rigImgs = {};
+Object.values(RIG_DEFS).forEach(d => Object.values(d.parts).forEach(src => {
+  if (!rigImgs[src]) { const i = new Image(); i.src = src; rigImgs[src] = i; }
+}));
+function rigPose(u, t) {
+  const p = { root:{x:0,y:0} };
+  ["legL","legR","armL","armR","torso","head","skirt","scroll","braid","staff","cape","hair","bow"]
+    .forEach(n => p[n] = {rot:0});
+  const ph = t + (u.x*0.013 + u.y*0.007);
+  if (u.pose === "victory") {
+    const b = Math.abs(Math.sin(ph*6));
+    p.root.y = -b*90; p.armR.rot = -95; p.staff.rot = -110; p.armL.rot = 60;
+    p.head.rot = Math.sin(ph*6)*6; p.braid.rot = Math.sin(ph*6-1)*8;
+    p.legL.rot = 14; p.legR.rot = -12; p.skirt.rot = Math.sin(ph*6-1.2)*8;
+    p.scroll.rot = Math.sin(ph*6-1.6)*16;
+  } else if (u.ultFx > 0) {
+    const k = 1 - u.ultFx/0.7, raise = Math.sin(Math.min(k*1.4,1)*Math.PI/2);
+    p.armR.rot = -105*raise; p.staff.rot = -132*raise; p.armL.rot = 55*raise;
+    p.root.y = -Math.sin(raise*Math.PI)*80; p.torso.rot = -7*raise;
+    p.head.rot = 9*raise; p.braid.rot = 16*raise; p.skirt.rot = 8*raise;
+    p.legL.rot = 14*raise; p.legR.rot = -10*raise; p.scroll.rot = 18*raise;
+  } else if (u.atkT > 0) {
+    const k = 1 - u.atkT/0.45;
+    const swing = k<0.3 ? -42*(k/0.3) : k<0.5 ? -42+105*((k-0.3)/0.2) : 63*(1-(k-0.5)/0.5);
+    p.armR.rot = swing*0.75; p.staff.rot = swing;
+    p.root.x = k<0.3 ? -18*(k/0.3) : k<0.5 ? -18+96*((k-0.3)/0.2) : 78*(1-(k-0.5)/0.5);
+    p.torso.rot = k<0.3 ? -8*(k/0.3) : k<0.5 ? 14 : 14*(1-(k-0.5)/0.5);
+    p.head.rot = -p.torso.rot*0.55; p.braid.rot = -p.torso.rot*0.9;
+    p.armL.rot = -p.torso.rot*1.4;
+    p.legL.rot = 12*Math.sin(k*Math.PI); p.legR.rot = -14*Math.sin(k*Math.PI);
+    p.skirt.rot = -10*Math.sin(k*Math.PI); p.scroll.rot = -18*Math.sin(k*Math.PI); p.cape.rot = -16*Math.sin(k*Math.PI); p.hair.rot = -8*Math.sin(k*Math.PI);
+    p.root.y = -Math.sin(Math.min(k*1.6,1)*Math.PI)*18;
+  } else if (u.hitT > 0) {
+    const k = 1 - u.hitT/0.32, d = Math.exp(-k*4)*Math.sin(k*18);
+    p.root.x = -34*Math.exp(-k*3.5); p.torso.rot = -11*d - 6*Math.exp(-k*3.5);
+    p.head.rot = 13*d; p.braid.rot = 11*d; p.armR.rot = 15*d;
+    p.staff.rot = 19*d; p.armL.rot = -17*d; p.skirt.rot = 8*d; p.scroll.rot = 14*d;
+  } else if (u.moving) {
+    const b = Math.sin(ph*11);
+    p.root.y = -Math.abs(Math.cos(ph*11))*26; p.root.x = 14;
+    p.torso.rot = 8 + b*3; p.head.rot = -6 + Math.sin(ph*11-0.8)*4.5;
+    p.legL.rot = b*26; p.legR.rot = -b*26;
+    p.armL.rot = -b*22; p.armR.rot = b*10 - 8; p.staff.rot = -18 + b*12;
+    p.braid.rot = -8 + Math.sin(ph*11-1.4)*7; p.cape.rot = -9 + Math.sin(ph*11-1.6)*7; p.hair.rot = -5 + Math.sin(ph*11-1.5)*5;
+    p.skirt.rot = Math.sin(ph*11-1.2)*6; p.scroll.rot = -10 + Math.sin(ph*11-1.8)*13;
+  } else {
+    const b = Math.sin(ph*2.6);
+    p.root.y = -Math.abs(b)*10; p.torso.rot = b*1.6;
+    p.head.rot = Math.sin(ph*2.6-0.7)*3.2; p.braid.rot = Math.sin(ph*2.6-1.3)*5;
+    p.armR.rot = Math.sin(ph*2.6-1.0)*3; p.staff.rot = Math.sin(ph*2.6-1.2)*4.5;
+    p.armL.rot = Math.sin(ph*2.6-0.9)*3.5; p.skirt.rot = Math.sin(ph*2.6-1.5)*2.5;
+    p.scroll.rot = Math.sin(ph*2.6-1.9)*6; p.cape.rot = Math.sin(ph*2.6-1.8)*4; p.hair.rot = Math.sin(ph*2.6-1.6)*4.5;
+    p.legL.rot = b*0.8; p.legR.rot = -b*0.8;
+  }
+  p.staff.rot -= p.armR.rot; p.bow.rot = p.staff.rot;
+  return p;
+}
+function drawRig(u, t) {
+  const cv = u.rigCanvas; if (!cv) return;
+  const def = RIG_DEFS[u.kind]; if (!def) return;
+  const ctx = cv.getContext("2d");
+  const [fx0, fy0, fx1, fy1] = def.frame;
+  const S = 132 / (fy1 - fy0), OX = 75 - (fx0+fx1)/2 * S, OY = 146 - fy1 * S;
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.clearRect(0, 0, 150, 150);
+  const p = rigPose(u, t);
+  // 階層變換：子零件的支點跟著父零件旋轉，避免各轉各的脫節
+  const rotPt = (x, y, cx, cy, deg) => {
+    const r = deg * Math.PI / 180, c = Math.cos(r), sn = Math.sin(r);
+    return [cx + (x-cx)*c - (y-cy)*sn, cy + (x-cx)*sn + (y-cy)*c];
+  };
+  const torsoP = def.pivot.torso;
+  const headP = def.pivot.head;
+  const armRP = def.pivot.armR;
+  const armLP = def.pivot.armL;
+  def.order.forEach(name => {
+    const img = rigImgs[def.parts[name]];
+    if (!img || !img.complete || !img.naturalWidth) return;
+    const [bx, by, bx2, by2] = def.bbox[name];
+    let [px, py] = def.pivot[name];
+    let rot = p[name] ? p[name].rot : 0;
+    // 父鏈：torso -> head -> hair/braid；torso -> armR -> staff/bow；torso -> armL
+    if (["head","armR","armL"].includes(name)) {
+      [px, py] = rotPt(px, py, torsoP[0], torsoP[1], p.torso.rot);
+      rot += p.torso.rot;
+    } else if (["hair","braid"].includes(name) && headP) {
+      const hp = rotPt(headP[0], headP[1], torsoP[0], torsoP[1], p.torso.rot);
+      [px, py] = rotPt(px, py, torsoP[0], torsoP[1], p.torso.rot);
+      [px, py] = rotPt(px, py, hp[0], hp[1], p.head.rot);
+      rot += p.torso.rot + p.head.rot;
+    } else if (["staff","bow"].includes(name) && armRP) {
+      const ap = rotPt(armRP[0], armRP[1], torsoP[0], torsoP[1], p.torso.rot);
+      [px, py] = rotPt(px, py, torsoP[0], torsoP[1], p.torso.rot);
+      [px, py] = rotPt(px, py, ap[0], ap[1], p.armR.rot);
+      rot += p.torso.rot + p.armR.rot;
+    }
+    ctx.save();
+    ctx.translate(OX + (px + p.root.x) * S, OY + (py + p.root.y) * S);
+    ctx.rotate(rot * Math.PI / 180);
+    ctx.drawImage(img, (bx-px)*S, (by-py)*S, (bx2-bx)*S, (by2-by)*S);
+    ctx.restore();
+  });
+}
+
+"use strict";
+const $=id=>document.getElementById(id);
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+
+/* ---------- Q版單位圖（SVG 程序繪製） ---------- */
+function chibi(kind){
+  const P={
+    knight:{skin:"#f2c49b",body:"#8a97a8",trim:"#e8b84b",hat:"helm",weapon:"sword"},
+    archer:{skin:"#f6d3ae",body:"#3e7d4e",trim:"#cfe8b0",hat:"elf",weapon:"bow"},
+    priest:{skin:"#f6d3ae",body:"#e8e4da",trim:"#e8b84b",hat:"hood",weapon:"staff2"},
+    mage:{skin:"#eebd93",body:"#7a3b5e",trim:"#ffb35c",hat:"wizard",weapon:"staff3"},
+    goblin:{skin:"#7ab648",body:"#6b4a2f",trim:"#a87c4f",hat:"ears",weapon:"dagger"},
+    wolf:{skin:"#6b7686",body:"#55637f",trim:"#39435a",hat:"wolf",weapon:"none"},
+    orc:{skin:"#5e9e4e",body:"#4a3b2e",trim:"#c0392b",hat:"mohawk",weapon:"axe"},
+    shaman:{skin:"#6fae57",body:"#4e3b6e",trim:"#9b5de5",hat:"mask",weapon:"staff4"},
+    ogre:{skin:"#7a9e57",body:"#5e4630",trim:"#8e2f3c",hat:"horns",weapon:"club"},
+  }[kind];
+  let hat="",weapon="";
+  if(P.hat==="helm")hat=`<path d="M28 42 Q30 14 50 13 Q70 14 72 42 L28 42Z" fill="#aeb9c6"/><rect x="46" y="4" width="8" height="16" rx="4" fill="#c0392b"/>`;
+  if(P.hat==="elf")hat=`<path d="M30 34 L12 24 L28 46Z" fill="${P.skin}"/><path d="M70 34 L88 24 L72 46Z" fill="${P.skin}"/><path d="M28 40 Q30 14 50 14 Q70 14 72 40 Q60 26 50 30 Q40 26 28 40Z" fill="#d9c25e"/>`;
+  if(P.hat==="hood")hat=`<path d="M24 52 Q20 12 50 10 Q80 12 76 52 L66 52 Q68 26 50 24 Q32 26 34 52Z" fill="#f4efe2"/>`;
+  if(P.hat==="wizard")hat=`<path d="M50 0 L72 38 L28 38Z" fill="#5e2a4a"/><ellipse cx="50" cy="40" rx="30" ry="7" fill="#7a3b5e"/>`;
+  if(P.hat==="ears")hat=`<path d="M30 36 L8 26 L28 50Z" fill="${P.skin}"/><path d="M70 36 L92 26 L72 50Z" fill="${P.skin}"/>`;
+  if(P.hat==="mohawk")hat=`<path d="M44 26 Q50 2 56 26 L52 30 L48 30Z" fill="#c0392b"/>`;
+  if(P.hat==="mask")hat=`<path d="M30 30 Q50 16 70 30 L68 52 Q50 62 32 52Z" fill="#e8dcc0"/><circle cx="41" cy="38" r="4" fill="#333"/><circle cx="59" cy="38" r="4" fill="#333"/>`;
+  if(P.hat==="horns")hat=`<path d="M30 30 Q14 22 16 6 Q30 12 36 24Z" fill="#e8dcc0"/><path d="M70 30 Q86 22 84 6 Q70 12 64 24Z" fill="#e8dcc0"/>`;
+  if(P.weapon==="sword")weapon=`<path d="M82 66 L98 34 L104 38 L90 72Z" fill="#d7e3ee"/><rect x="76" y="66" width="16" height="6" rx="3" fill="#8a5a2b" transform="rotate(-38 84 69)"/><path d="M8 58 Q2 86 14 104 Q28 96 28 70 Q18 56 8 58Z" fill="#5e7a9e" stroke="#e8b84b" stroke-width="3"/>`;
+  if(P.weapon==="bow")weapon=`<path d="M84 30 Q104 62 84 96" stroke="#8a5a2b" stroke-width="5" fill="none"/><line x1="84" y1="30" x2="84" y2="96" stroke="#eee" stroke-width="2"/>`;
+  if(P.weapon==="dagger")weapon=`<path d="M82 70 L100 48 L104 54 L88 76Z" fill="#cfd8dc"/>`;
+  if(P.weapon==="axe")weapon=`<rect x="84" y="34" width="7" height="52" rx="3" fill="#8a5a2b"/><path d="M88 32 Q112 40 106 64 Q94 54 88 56Z" fill="#aeb9c6"/>`;
+  if(P.weapon==="club")weapon=`<path d="M84 86 L104 30 Q116 34 110 52 L94 92Z" fill="#8a5a2b"/>`;
+  if(P.weapon.startsWith("staff")){
+    const c={staff2:"#ffd76a",staff3:"#ff8c42",staff4:"#9b5de5"}[P.weapon];
+    weapon=`<rect x="86" y="30" width="6" height="66" rx="3" fill="#8a5a2b"/><circle cx="89" cy="24" r="11" fill="${c}"/><circle cx="89" cy="24" r="17" fill="${c}" opacity=".25"/>`;
+  }
+  if(kind==="wolf")return `<svg viewBox="0 0 110 120">
+    <ellipse cx="52" cy="84" rx="38" ry="24" fill="${P.body}"/>
+    <circle cx="22" cy="62" r="20" fill="#66738a"/><path d="M10 48 L4 28 L24 40Z" fill="#66738a"/><path d="M30 44 L36 24 L44 42Z" fill="#66738a"/>
+    <ellipse cx="8" cy="72" rx="13" ry="8" fill="#454f63"/><circle cx="18" cy="58" r="4" fill="#ffd76a"/>
+    <path d="M86 74 Q108 62 104 36 Q94 58 82 60Z" fill="${P.body}"/>
+    <rect x="30" y="100" width="10" height="18" rx="5" fill="${P.trim}"/><rect x="66" y="100" width="10" height="18" rx="5" fill="${P.trim}"/></svg>`;
+  return `<svg viewBox="0 0 110 120">
+    <path d="M32 118 L38 66 Q50 58 62 66 L68 118Z" fill="${P.body}"/>
+    <rect x="36" y="84" width="28" height="8" fill="${P.trim}"/>
+    <circle cx="50" cy="42" r="23" fill="${P.skin}"/>
+    ${hat}
+    <circle cx="42" cy="44" r="3.2" fill="#26221f"/><circle cx="58" cy="44" r="3.2" fill="#26221f"/>
+    <path d="M44 54 Q50 58 56 54" stroke="#26221f" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+    ${weapon}</svg>`;
+}
+
+/* ---------- 單位定義 ---------- */
+const HEROES=[
+ {id:"knight",name:"巴頓",role:"前排・坦克",kind:"knight",hp:1250,atk:52,range:64,cd:1.15,speed:120,x:300,y:318,ult:"鐵壁怒吼",ultDesc:"嘲諷全場並獲得護盾"},
+ {id:"mira",name:"米菈",role:"中排・法師",kind:"mira",hp:760,atk:74,range:250,cd:1.25,speed:105,x:205,y:278,ult:"星辰綻放",ultDesc:"星塵轟擊全體敵人"},
+ {id:"mage",name:"伊格尼",role:"中排・法師",kind:"mage",hp:700,atk:82,range:240,cd:1.45,speed:100,x:205,y:362,ult:"隕星術",ultDesc:"巨型火球砸向敵群"},
+ {id:"archer",name:"希爾",role:"後排・射手",kind:"archer",hp:680,atk:68,range:300,cd:0.95,speed:110,x:110,y:252,ult:"箭雨",ultDesc:"箭雨覆蓋全體敵人"},
+ {id:"priest",name:"諾艾爾",role:"後排・治療",kind:"priest",hp:720,atk:40,range:260,cd:1.5,speed:100,x:110,y:378,healer:true,ult:"聖光普照",ultDesc:"全隊回復生命"},
+ {id:"vera",name:"薇拉",role:"前排・刺客",kind:"vera",hp:820,atk:88,range:60,cd:0.85,speed:155,x:300,y:362,ult:"影縫處刑",ultDesc:"對生命最低的敵人造成 560 傷害"},
+ {id:"freya",name:"芙蕾雅",role:"前排・槍姬",kind:"freya",hp:1050,atk:62,range:84,cd:1.1,speed:112,x:300,y:278,ult:"天穹聖槍",ultDesc:"全體 260 傷害，全隊護盾 150"},
+ {id:"rosa",name:"蘿莎",role:"中排・魔女",kind:"rosa",hp:730,atk:78,range:245,cd:1.35,speed:102,x:205,y:318,ult:"薔薇風暴",ultDesc:"全體 240 傷害，全隊回復 120"},
+ {id:"yukino",name:"雪乃",role:"中排・巫女",kind:"yukino",hp:700,atk:74,range:250,cd:1.4,speed:100,x:205,y:252,ult:"絕對零度",ultDesc:"全體 300 傷害，全體冰凍 1.5 秒"},
+ {id:"kane",name:"凱恩",role:"前排・馴獸師",kind:"kane",hp:1150,atk:66,range:66,cd:1.05,speed:118,x:300,y:252,ult:"群狼奔襲",ultDesc:"全體 300 傷害，自身回復 250"},
+ {id:"serena",name:"塞蕾娜",role:"中排・劍舞者",kind:"serena",hp:830,atk:84,range:76,cd:0.95,speed:132,x:205,y:378,ult:"怒濤劍舞",ultDesc:"隨機 5 段 120 傷害"},
+ {id:"otto",name:"奧托",role:"後排・砲手",kind:"otto",hp:880,atk:96,range:300,cd:1.7,speed:88,x:110,y:318,ult:"星塵重砲",ultDesc:"全體 380 傷害"},
+];
+const WAVES=[
+ [ {kind:"goblin",name:"哥布林",hp:560,atk:44,range:60,cd:1.1,speed:118,x:700,y:272},
+   {kind:"goblin",name:"哥布林",hp:560,atk:44,range:60,cd:1.1,speed:118,x:730,y:362},
+   {kind:"wolf",name:"野狼",hp:680,atk:58,range:58,cd:0.9,speed:150,x:780,y:318} ],
+ [ {kind:"orc",name:"獸人戰士",hp:1150,atk:68,range:64,cd:1.25,speed:108,x:700,y:288},
+   {kind:"orc",name:"獸人戰士",hp:1150,atk:68,range:64,cd:1.25,speed:108,x:720,y:366},
+   {kind:"shaman",name:"獸人薩滿",hp:760,atk:76,range:240,cd:1.5,speed:96,x:820,y:322},
+   {kind:"wolf",name:"野狼",hp:720,atk:62,range:58,cd:0.9,speed:152,x:790,y:248} ],
+ [ {kind:"ogre",name:"食人魔領主",hp:3300,atk:96,range:78,cd:1.5,speed:86,x:740,y:322,boss:true},
+   {kind:"shaman",name:"獸人薩滿",hp:820,atk:80,range:240,cd:1.5,speed:96,x:850,y:252},
+   {kind:"goblin",name:"哥布林",hp:680,atk:52,range:60,cd:1.1,speed:122,x:700,y:378} ],
+];
+
+/* ---------- 戰鬥狀態 ---------- */
+let camBase=0;
+let TEAM=HEROES.slice(0,5);
+let selected=new Set(TEAM.map(h=>h.id));
+let units=[],projectiles=[],wave=0,time=0,running=false,paused=false,speed=1,autoUlt=false,slowmo=0,waveDelay=0,finished=false;
+function makeUnit(def,side){
+  return {...def,side,maxHp:def.hp,energy:side==="hero"?rnd(10,30):0,cool:rnd(0.2,0.7),
+    alive:true,shield:0,stun:0,taunt:0,homeX:def.x,homeY:def.y,flash:0,ultFx:0,el:null,pose:"idle",poseT:0,poseShown:"idle"};
+}
+function log(msg){
+  const el=$("log"),d=document.createElement("div");d.innerHTML=msg;el.prepend(d);
+  while(el.children.length>50)el.lastChild.remove();
+}
+function banner(text,ms){
+  const b=$("banner");b.textContent=text;b.classList.add("show");
+  setTimeout(()=>b.classList.remove("show"),ms||1300);
+}
+function startBattle(){
+  TEAM=HEROES.filter(h=>selected.has(h.id));
+  const slots=[[300,318],[205,278],[205,362],[110,252],[110,378]];
+  units=TEAM.map((h,i)=>makeUnit({...h,x:slots[i][0],y:slots[i][1]},"hero"));
+  projectiles=[];wave=0;time=0;finished=false;paused=false;slowmo=0;waveDelay=0;
+  $("overlay").classList.remove("show");$("log").innerHTML="";
+  $("pauseBtn").textContent="⏸ 暫停";
+  Object.values(MIRA_POSES).forEach(src=>{const im=new Image();im.src=src;});
+  log("⚔️ 星塵遠征隊出發！點頭像施放大招（能量滿時會發光）。");
+  nextWave();
+  running=true;
+}
+function nextWave(){
+  wave++;
+  const foes=WAVES[wave-1].map(d=>makeUnit(d,"enemy"));
+  units=units.filter(u=>u.side==="hero").concat(foes);
+  units.filter(u=>u.side==="hero"&&u.alive).forEach(u=>{
+    u.x=u.homeX;u.y=u.homeY;
+    if(wave>1){const h=Math.round(u.maxHp*0.15);u.hp=clamp(u.hp+h,0,u.maxHp);}
+  });
+  $("waveBadge").textContent=`第 ${wave} / 3 波`;
+  camBase=-(wave-1)*30;$("arena").style.setProperty("--cam",camBase+"px");
+  banner(wave===3?"⚠️ BOSS 來襲！":`第 ${wave} 波`,1300);
+  if(typeof GameAudio!=="undefined"&&wave>1)GameAudio.sfx("wave");
+  log(`🌊 第 ${wave} 波敵人出現${wave>1?"，英雄回復 15% 生命":""}！`);
+  buildUnitEls();buildPortraits();
+}
+const MIRA_POSES={idle:"assets/chibi_mira_idle.png",attack:"assets/chibi_mira_attack.png",
+  ult:"assets/chibi_mira_ult.png",hurt:"assets/chibi_mira_idle.png",victory:"assets/chibi_mira_victory.png"};
+function setPose(u,pose,dur){
+  if(u.id!=="mira")return;
+  if(u.pose==="ult"&&pose!=="victory"&&u.poseT>0.25)return;
+  u.pose=pose;u.poseT=dur;
+}
+const HERO_ART={knight:"assets/chibi_knight.png",archer:"assets/chibi_archer.png",priest:"assets/chibi_priest.png",mage:"assets/chibi_mage.png",vera:"assets/hero_vera.png",freya:"assets/hero_freya.png",rosa:"assets/hero_rosa.png",yukino:"assets/hero_yukino.png",kane:"assets/hero_kane.png",serena:"assets/hero_serena.png",otto:"assets/hero_otto.png"};
+const HERO_BUST={knight:"assets/hero_knight_bust.png",archer:"assets/hero_archer_bust.png",priest:"assets/hero_priest_bust.png",mage:"assets/hero_mage_bust.png",vera:"assets/hero_vera_bust.png",freya:"assets/hero_freya_bust.png",rosa:"assets/hero_rosa_bust.png",yukino:"assets/hero_yukino_bust.png",kane:"assets/hero_kane_bust.png",serena:"assets/hero_serena_bust.png",otto:"assets/hero_otto_bust.png"};
+const ENEMY_ART={goblin:"assets/enemy2_goblin.png",wolf:"assets/enemy2_wolf.png",orc:"assets/enemy2_orc.png",shaman:"assets/enemy2_shaman.png",ogre:"assets/enemy2_ogre.png"};
+const ULT_FX={mira:"assets/fx_star.png",mage:"assets/fx_meteor.png",archer:"assets/fx_arrows.png",priest:"assets/fx_holy.png",knight:"assets/fx_shield.png",vera:"assets/fx_shadow.png",freya:"assets/fx_spear.png",rosa:"assets/fx_rose.png",yukino:"assets/fx_ice.png",kane:"assets/fx_wolves.png",serena:"assets/fx_wave.png",otto:"assets/fx_cannon.png"};
+function spawnFx(src,x,y,size){
+  const el=document.createElement("img");el.className="fxburst";el.src=src;
+  if(size){el.style.width=size+"px";el.style.height=size+"px";el.style.margin=(-size/2)+"px 0 0 "+(-size/2)+"px";}
+  el.style.left=(x/10)+"%";el.style.top=(y/4.6)+"%";
+  $("effects").appendChild(el);setTimeout(()=>el.remove(),880);
+}
+function artHTML(u){
+  if(ENEMY_ART[u.kind])return `<img src="${ENEMY_ART[u.kind]}" alt="${u.name}">`;
+  if(RIG_DEFS[u.kind])return `<canvas class="rig" width="150" height="150"></canvas>`;
+  if(HERO_ART[u.kind])return `<img src="${HERO_ART[u.kind]}" alt="${u.name}">`;
+  return chibi(u.kind);
+}
+function buildUnitEls(){
+  const box=$("units");box.innerHTML="";
+  units.forEach(u=>{
+    const el=document.createElement("div");
+    el.className="unit "+u.side+(u.boss?" boss":"");
+    el.innerHTML=`<div class="art">${artHTML(u)}</div><div class="shadow"></div>
+      <div class="uname">${u.name}</div>
+      <div class="bars"><div class="bar hp"><i></i></div>${u.side==="hero"?'<div class="bar en"><i></i></div>':""}</div>`;
+    box.appendChild(el);u.el=el;u.rigCanvas=el.querySelector("canvas.rig");
+  });
+}
+function buildPortraits(){
+  const box=$("portraits");box.innerHTML="";
+  TEAM.forEach((h,i)=>{
+    const b=document.createElement("button");b.className="pcard";b.id="pcard-"+h.id;
+    b.innerHTML=`<div class="part">${h.kind==="mira"?'<img src="assets/heroine_mira_bust.png" alt="米菈">':(HERO_BUST[h.kind]?`<img src="${HERO_BUST[h.kind]}" alt="${h.name}">`:chibi(h.kind))}</div>
+      <div class="pname">${h.name}</div><div class="prole">${h.role}</div>
+      <div class="bar hp"><i></i></div><div class="bar en"><i></i></div>
+      <div class="ult-name">大招：${h.ult}</div>`;
+    b.title=`${h.ult}：${h.ultDesc}`;
+    b.onclick=()=>castUlt(h.id);
+    box.appendChild(b);
+  });
+}
+
+/* ---------- 戰鬥邏輯 ---------- */
+function foesOf(u){return units.filter(v=>v.alive&&v.side!==u.side);}
+function alliesOf(u){return units.filter(v=>v.alive&&v.side===u.side);}
+function dist(a,b){return Math.hypot(a.x-b.x,a.y-b.y);}
+function pickTarget(u){
+  const foes=foesOf(u);if(!foes.length)return null;
+  const taunter=foes.find(f=>f.taunt>0);
+  if(taunter)return taunter;
+  if(u.side==="enemy"&&u.range>110&&Math.random()<0.55)
+    return foes.reduce((best,f)=>f.hp/f.maxHp<best.hp/best.maxHp?f:best,foes[0]);
+  return foes.reduce((best,f)=>dist(u,f)<dist(u,best)?f:best,foes[0]);
+}
+function gainEnergy(u,n){if(u.side==="hero"&&u.alive)u.energy=clamp(u.energy+n,0,100);}
+function floatText(x,y,text,cls){
+  const el=document.createElement("div");el.className="float "+(cls||"");el.textContent=text;
+  el.style.left=(x/10)+"%";el.style.top=(y/4.6)+"%";
+  $("effects").appendChild(el);setTimeout(()=>el.remove(),960);
+}
+function damage(src,target,amount,crit){
+  if(!target.alive)return;
+  let dmg=Math.round(amount*rnd(0.9,1.1));
+  if(target.shield>0){const s=Math.min(target.shield,dmg);target.shield-=s;dmg-=s;}
+  target.hp-=dmg;target.flash=0.12;target.hitT=0.32;setPose(target,"hurt",0.45);
+  if(typeof GameAudio!=="undefined")GameAudio.sfx(target.side==="hero"?"hurt":"hit");
+  gainEnergy(target,dmg*0.045);
+  floatText(target.x,target.y-78,(crit?"暴擊 ":"")+dmg,crit?"crit":(target.side==="hero"?"hurt":""));
+  if(target.hp<=0){
+    target.hp=0;target.alive=false;
+    floatText(target.x,target.y-90,"擊倒！","crit");
+    log(`💀 <b>${target.name}</b> 被擊倒了！`);
+    if(src)gainEnergy(src,18);
+  }
+}
+function healUnit(target,amount){
+  if(!target.alive)return;
+  const h=Math.round(amount);target.hp=clamp(target.hp+h,0,target.maxHp);
+  floatText(target.x,target.y-78,"+"+h,"heal");
+}
+function fireProjectile(src,target,kind,onHit){
+  projectiles.push({x:src.x+(src.side==="hero"?34:-34),y:src.y-62,target,kind,onHit,speed:560});
+}
+function attack(u,target){
+  u.cool=u.cd*rnd(0.92,1.08);u.atkT=0.45;
+  setPose(u,"attack",0.5);
+  gainEnergy(u,11);
+  const crit=Math.random()<0.15;
+  const dmg=u.atk*(crit?1.7:1);
+  if(u.healer){
+    const wounded=alliesOf(u).filter(a=>a.hp<a.maxHp*0.92)
+      .sort((a,b)=>a.hp/a.maxHp-b.hp/b.maxHp)[0];
+    if(wounded&&Math.random()<0.75){
+      fireProjectile(u,wounded,"heal",t=>healUnit(t,86));
+      return;
+    }
+  }
+  if(u.range>110){
+    const kind=u.id==="archer"?"arrow":(u.side==="enemy"?"dark":"");
+    fireProjectile(u,target,kind,t=>damage(u,t,dmg,crit));
+  }else{
+    damage(u,target,dmg,crit);
+
+  }
+}
+function castUlt(id){
+  const u=units.find(v=>v.id===id&&v.side==="hero");
+  if(!u||!u.alive||u.energy<100||finished)return false;
+  u.energy=0;u.ultFx=0.7;slowmo=0.55;setPose(u,"ult",1.15);
+  const cut=$("cutin");
+  cut.querySelector(".who").textContent=u.name;
+  $("cutinImg").src=u.kind==="mira"?"assets/heroine_mira_bust.png":(HERO_BUST[u.kind]||"");
+  cut.querySelector(".what").textContent="★ "+u.ult+" ★";
+  cut.classList.add("show");setTimeout(()=>cut.classList.remove("show"),950);
+  const fl=$("flash");fl.style.opacity=0.55;setTimeout(()=>fl.style.opacity=0,90);
+  log(`🌟 <b>${u.name}</b> 施放大招「${u.ult}」！`);
+  if(typeof GameAudio!=="undefined")GameAudio.sfx("ult");
+  const foes=foesOf(u);
+  if(ULT_FX[id]){
+    const healSide=(id==="priest"||id==="knight"||id==="freya");
+    const targets=healSide?alliesOf(u):foes;
+    if(targets.length){
+      const cx=targets.reduce((a,t)=>a+t.x,0)/targets.length;
+      const cy=targets.reduce((a,t)=>a+t.y,0)/targets.length-40;
+      spawnFx(ULT_FX[id],cx,cy,healSide?300:380);
+    }
+  }
+  if(id==="mira")foes.forEach(f=>{floatText(f.x,f.y-100,"✦","crit");damage(u,f,300);});
+  else if(id==="mage"){const t=foes.sort((a,b)=>b.hp-a.hp)[0];
+    if(t){foes.filter(f=>dist(f,t)<190).forEach(f=>damage(u,f,360));floatText(t.x,t.y-110,"☄️ 隕星！","crit");}}
+  else if(id==="archer")foes.forEach(f=>damage(u,f,225));
+  else if(id==="priest")alliesOf(u).forEach(a=>healUnit(a,300));
+  else if(id==="knight"){u.shield+=420;u.taunt=4;foes.forEach(f=>{f.stun=Math.max(f.stun,1.2);damage(u,f,120);});
+    floatText(u.x,u.y-100,"🛡️ 護盾+420","heal");}
+  else if(id==="vera"){const t=foes.sort((a,b)=>a.hp-b.hp)[0];
+    if(t){floatText(t.x,t.y-110,"🗡️ 處刑！","crit");damage(u,t,560,true);}}
+  else if(id==="freya"){foes.forEach(f=>damage(u,f,260));
+    alliesOf(u).forEach(a=>{a.shield+=150;floatText(a.x,a.y-96,"🛡️+150","heal");});}
+  else if(id==="rosa"){foes.forEach(f=>damage(u,f,240));
+    alliesOf(u).forEach(a=>healUnit(a,120));}
+  else if(id==="yukino"){foes.forEach(f=>{damage(u,f,300);f.stun=Math.max(f.stun,1.5);});}
+  else if(id==="kane"){foes.forEach(f=>damage(u,f,300));healUnit(u,250);}
+  else if(id==="serena"){for(let i=0;i<5;i++){const t=foes[Math.floor(Math.random()*foes.length)];if(t)damage(u,t,120,true);}}
+  else if(id==="otto"){foes.forEach(f=>damage(u,f,380));}
+  return true;
+}
+function step(dt){
+  if(finished)return;
+  time+=dt;
+  if(waveDelay>0){
+    waveDelay-=dt;
+    if(waveDelay<=0)nextWave();
+    return;
+  }
+  // 單位行動
+  units.forEach(u=>{
+    if(!u.alive)return;
+    u.flash=Math.max(0,u.flash-dt);u.ultFx=Math.max(0,u.ultFx-dt);
+    u.atkT=Math.max(0,(u.atkT||0)-dt);u.hitT=Math.max(0,(u.hitT||0)-dt);
+    u.moving=false;
+    if(u.poseT>0){u.poseT-=dt;if(u.poseT<=0&&u.pose!=="victory")u.pose="idle";}
+    u.taunt=Math.max(0,u.taunt-dt);
+    if(u.stun>0){u.stun-=dt;return;}
+    if(u.boss){u.slamT=(u.slamT||5)-dt;
+      if(u.slamT<=0){u.slamT=6;floatText(u.x,u.y-120,"💥 大地重擊！","crit");
+        if(typeof GameAudio!=="undefined")GameAudio.sfx("ult");
+        foesOf(u).forEach(f=>damage(u,f,72));}}
+    const target=pickTarget(u);
+    if(!target)return;
+    const d=dist(u,target);
+    if(d>u.range){
+      const vx=(target.x-u.x)/d,vy=(target.y-u.y)/d;
+      u.x+=vx*u.speed*dt;u.y+=vy*u.speed*dt*0.72;u.moving=true;
+    }else{
+      u.cool-=dt;
+      if(u.cool<=0)attack(u,target);
+    }
+    u.x=clamp(u.x,55,945);u.y=clamp(u.y,238,392);
+  });
+  // 投射物
+  projectiles=projectiles.filter(p=>{
+    if(!p.target.alive)return false;
+    const tx=p.target.x,ty=p.target.y-52,d=Math.hypot(tx-p.x,ty-p.y);
+    if(d<26){p.onHit(p.target);return false;}
+    p.x+=(tx-p.x)/d*p.speed*dt;p.y+=(ty-p.y)/d*p.speed*dt;
+    return true;
+  });
+  // 自動大招
+  if(autoUlt)units.filter(u=>u.side==="hero"&&u.energy>=100).forEach(u=>castUlt(u.id));
+  // 勝負判定
+  const heroesAlive=units.some(u=>u.side==="hero"&&u.alive);
+  const foesAlive=units.some(u=>u.side==="enemy"&&u.alive);
+  if(!heroesAlive)return endBattle(false);
+  if(!foesAlive){
+    if(wave>=3)return endBattle(true);
+    log(`✅ 第 ${wave} 波清除！英雄前進中……`);
+    units.forEach(u=>setPose(u,"victory",1.4));
+    banner("WAVE CLEAR!",1100);
+    waveDelay=1.6;
+  }
+}
+function endBattle(win){
+  finished=true;running=false;
+  if(win)units.forEach(u=>setPose(u,"victory",999));
+  const alive=units.filter(u=>u.side==="hero"&&u.alive).length;
+  const stars=win?(alive>=5?3:alive>=3?2:1):0;
+  $("stars").textContent=win?"★".repeat(stars)+"☆".repeat(3-stars):"☆☆☆";
+  $("resultTitle").textContent=win?"戰鬥勝利！":"戰鬥失敗……";
+  const mm=Math.floor(time/60),ss=String(Math.floor(time%60)).padStart(2,"0");
+  $("resultText").innerHTML=win
+    ?`星塵遠征隊擊退了食人魔領主！<br>存活英雄 ${alive}/5・用時 ${mm}:${ss}`
+    :`遠征隊在第 ${wave} 波倒下了……<br>試著保留大招，在敵人聚集時一起施放！`;
+  setTimeout(()=>$("overlay").classList.add("show"),700);
+  log(win?`🏆 <b>戰鬥勝利！</b> ${stars} 星通關。`:"🌧️ 戰鬥失敗，再試一次吧。");
+  if(typeof GameAudio!=="undefined")GameAudio.sfx(win?"victory":"defeat");
+}
+
+/* ---------- 渲染 ---------- */
+function render(){
+  units.forEach(u=>{
+    if(!u.el)return;
+    u.el.style.left=(u.x/10)+"%";
+    u.el.style.top=((u.y-112)/4.6)+"%";
+    u.el.style.zIndex=Math.round(u.y/10);
+    u.el.style.setProperty("--ds",(0.8+(u.y-238)/154*0.38).toFixed(3));
+    u.el.classList.toggle("dead",!u.alive);
+    u.el.classList.toggle("flash",u.flash>0);
+    u.el.classList.toggle("ulting",u.ultFx>0);
+    // 公主連結式程序動畫：待機彈跳／跑動／攻擊前搖後搖／受擊後仰
+    const art=u.el.querySelector(".art");
+    if(u.rigCanvas&&u.alive){
+      const ds2=0.8+(u.y-238)/154*0.38;
+      art.style.transform=`scale(${ds2.toFixed(3)})`;
+      drawRig(u,time);
+    }else if(art&&u.alive){
+      const dir=u.side==="hero"?1:-1;
+      const ds=0.8+(u.y-238)/154*0.38;
+      const ph=time*(u.moving?11:2.4)+(u.x*0.37+u.y*0.11);
+      let tx=0,ty=0,rot=0,sx=1,sy=1;
+      if(u.moving){ty=-Math.abs(Math.sin(ph))*7;rot=Math.sin(ph)*4*dir;sy=1+Math.sin(ph*2)*0.03;}
+      else{ty=-Math.abs(Math.sin(ph))*3;rot=Math.sin(ph)*1.4*dir;sy=1+Math.sin(ph)*0.02;sx=1-Math.sin(ph)*0.012;}
+      if(u.atkT>0){const k=1-u.atkT/0.45;
+        const lunge=k<0.28?-9*(k/0.28):k<0.55?24*((k-0.28)/0.27):24*(1-(k-0.55)/0.45);
+        tx+=dir*lunge;rot+=dir*(k<0.28?-5:8)*(k<0.55?1:0.4);ty-=k<0.55?3:0;}
+      if(u.hitT>0){const k=u.hitT/0.32;tx-=dir*11*k;rot-=dir*7*k;ty-=2*k;}
+      if(u.ultFx>0){sy*=1.1;sx*=1.06;ty-=6;}
+      art.style.transform=`translate(${tx.toFixed(1)}px,${ty.toFixed(1)}px) rotate(${rot.toFixed(1)}deg) scale(${(dir*ds*sx).toFixed(3)},${(ds*sy).toFixed(3)})`;
+    }
+
+    const hp=u.el.querySelector(".bar.hp>i");if(hp)hp.style.width=(u.hp/u.maxHp*100)+"%";
+    const en=u.el.querySelector(".bar.en>i");if(en)en.style.width=u.energy+"%";
+  });
+  const fx=$("effects");
+  fx.querySelectorAll(".proj").forEach(e=>e.remove());
+  projectiles.forEach(p=>{
+    const el=document.createElement("div");el.className="proj "+p.kind;
+    el.style.left=(p.x/10)+"%";el.style.top=(p.y/4.6)+"%";
+    fx.appendChild(el);
+  });
+  TEAM.forEach(h=>{
+    const u=units.find(v=>v.id===h.id),card=$("pcard-"+h.id);
+    if(!u||!card)return;
+    card.querySelector(".bar.hp>i").style.width=(u.hp/u.maxHp*100)+"%";
+    card.querySelector(".bar.en>i").style.width=u.energy+"%";
+    card.classList.toggle("ready",u.alive&&u.energy>=100);
+    card.classList.toggle("dead",!u.alive);
+    card.querySelector(".ult-name").textContent=
+      !u.alive?"已倒下":u.energy>=100?`🌟 ${h.ult} 就緒！`:`大招：${h.ult} ${Math.floor(u.energy)}%`;
+  });
+  const mm=Math.floor(time/60),ss=String(Math.floor(time%60)).padStart(2,"0");
+  $("timer").textContent=`⏱ ${mm}:${ss}`;
+}
+let lastTs=0;
+function loop(ts){
+  requestAnimationFrame(loop);
+  if(!lastTs)lastTs=ts;
+  let dt=Math.min(0.05,(ts-lastTs)/1000);lastTs=ts;
+  if(running&&!paused){
+    if(slowmo>0){slowmo-=dt;dt*=0.28;}
+    step(dt*speed);
+  }
+  render();
+}
+
+/* ---------- 控制 ---------- */
+$("pauseBtn").onclick=()=>{paused=!paused;$("pauseBtn").textContent=paused?"▶ 繼續":"⏸ 暫停";};
+$("speedBtn").onclick=()=>{speed=speed>=3?1:speed+1;$("speedBtn").textContent="⏩ 速度 x"+speed;};
+$("autoBtn").onclick=()=>{autoUlt=!autoUlt;$("autoBtn").textContent="🤖 自動大招："+(autoUlt?"開":"關");
+  $("autoBtn").classList.toggle("on",autoUlt);};
+function buildSelect(){
+  const grid=$("selectGrid");grid.innerHTML="";
+  HEROES.forEach(h=>{
+    const b=document.createElement("button");
+    b.className="scard"+(selected.has(h.id)?" sel":"");
+    const img=h.kind==="mira"?"assets/heroine_mira_bust.png":HERO_BUST[h.kind];
+    b.innerHTML=`<img src="${img}" alt="${h.name}"><div class="sname">${selected.has(h.id)?"✓ ":""}${h.name}</div>
+      <div class="srole">${h.role}<br>大招：${h.ult}</div>`;
+    b.onclick=()=>{
+      if(selected.has(h.id))selected.delete(h.id);
+      else if(selected.size<5)selected.add(h.id);
+      if(typeof GameAudio!=="undefined")GameAudio.sfx("click");
+      buildSelect();
+    };
+    grid.appendChild(b);
+  });
+  $("selectCount").textContent=`已選 ${selected.size} / 5`;
+  $("startBtn").disabled=selected.size!==5;
+  $("startBtn").style.opacity=selected.size!==5?0.45:1;
+}
+function openSelect(){running=false;buildSelect();$("selectOverlay").classList.add("show");}
+$("startBtn").onclick=()=>{$("selectOverlay").classList.remove("show");startBattle();};
+$("restartBtn").onclick=openSelect;
+let audioOn=false;
+document.addEventListener("pointerdown",()=>{if(!audioOn){audioOn=true;GameAudio.startBgm("battle");}},{once:false});
+$("musicBtn").onclick=()=>{audioOn=true;const m=GameAudio.toggleMute();
+  $("musicBtn").textContent=m?"🔇 音樂：關":"🔊 音樂：開";if(!m)GameAudio.startBgm("battle");};
+$("arena").addEventListener("mousemove",e=>{
+  const r=$("arena").getBoundingClientRect();
+  const off=((e.clientX-r.left)/r.width-0.5)*-22;
+  $("arena").style.setProperty("--cam",(camBase+off)+"px");
+});
+document.addEventListener("keydown",e=>{
+  const i=parseInt(e.key,10)-1;
+  if(i>=0&&i<TEAM.length)castUlt(TEAM[i].id);
+  if(e.key===" "){e.preventDefault();$("pauseBtn").click();}
+});
+startBattle();
+openSelect();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
