@@ -1,0 +1,79 @@
+<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>米菈・攻擊連續動作 Demo</title><style>
+*{box-sizing:border-box}body{margin:0;background:#0a1626;color:#eaf2f8;font-family:"PingFang TC","Microsoft JhengHei",sans-serif;display:flex;flex-direction:column;align-items:center;padding:18px}
+h1{font-size:20px;margin:4px 0 2px}p.sub{color:#9fb4c8;margin:0 0 14px;font-size:13px}
+.stage{position:relative;width:min(920px,96vw);height:520px;border-radius:18px;overflow:hidden;border:1px solid #2a4a63;background:#87b5d9;box-shadow:0 18px 50px rgba(0,0,0,.5)}
+.far{position:absolute;inset:-8px;background:url("__FAR__") center 26%/cover no-repeat;filter:blur(1.2px) saturate(.93)}
+.ground{position:absolute;left:-3%;right:-3%;bottom:0;height:58%;background:url("__GROUND__") center top/cover no-repeat}
+.shadow{position:absolute;left:50%;bottom:64px;width:190px;height:26px;transform:translateX(-50%);border-radius:50%;background:radial-gradient(ellipse,rgba(10,26,12,.5),transparent 70%)}
+.char{position:absolute;left:50%;bottom:78px;height:400px;transform:translateX(-50%);transition:transform .12s ease;filter:saturate(1.06) drop-shadow(0 6px 6px rgba(20,40,20,.35))}
+.char img{height:100%;display:block}
+.bolt{position:absolute;left:62%;top:180px;width:150px;height:26px;border-radius:50%;background:radial-gradient(ellipse,#bff3ff,#2fd8c8 55%,transparent 75%);opacity:0;filter:blur(1px);box-shadow:0 0 30px #2fd8c8}
+.burst{position:absolute;left:66%;top:120px;width:190px;height:190px;border-radius:50%;background:radial-gradient(circle,#dffcff 0%,#5fe8d8 30%,transparent 68%);opacity:0;transform:scale(.4)}
+.dmg{position:absolute;left:70%;top:120px;font-size:44px;font-weight:900;color:#ffd76a;text-shadow:0 3px 0 #b3541e,0 0 22px #ffd76a;opacity:0}
+.flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+.stage.shake{animation:shake .22s}@keyframes shake{25%{transform:translateX(-6px)}50%{transform:translateX(5px)}75%{transform:translateX(-3px)}}
+.controls{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin:16px 0 10px}
+button{background:linear-gradient(180deg,#2a4a63,#17334f);color:#eaf2f8;border:1px solid #e8b84b55;border-radius:10px;padding:10px 18px;font-size:15px;cursor:pointer;font-family:inherit}
+button.gold{background:linear-gradient(180deg,#ffd76a,#e8a93b);color:#3a2a00;font-weight:700}
+button.on{border-color:#ffd76a;box-shadow:0 0 12px #ffd76a88}
+.strip{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.strip img{height:110px;border:2px solid transparent;border-radius:10px;cursor:pointer;background:#12283e}
+.strip img.cur{border-color:#ffd76a;box-shadow:0 0 12px #ffd76a88}
+.note{max-width:920px;color:#9fb4c8;font-size:13px;line-height:1.8;text-align:center}
+</style></head><body>
+<h1>✦ 米菈・星塵突刺 — 連續動作 Demo</h1>
+<p class="sub">4 張關鍵幀（蓄力 → 揮杖 → 爆發 → 收招）＋ 程式補間・魔法彈・震屏・傷害數字</p>
+<div class="stage" id="stage">
+  <div class="far"></div><div class="ground"></div><div class="shadow"></div>
+  <div class="char" id="char"><img id="img" src="__IDLE__" alt="米菈"></div>
+  <div class="bolt" id="bolt"></div><div class="burst" id="burst"></div>
+  <div class="dmg" id="dmg">-328</div><div class="flash" id="flash"></div>
+</div>
+<div class="controls">
+  <button class="gold" id="play">▶ 播放攻擊</button>
+  <button id="loop">循環播放</button>
+  <button id="slow">慢動作 0.25×</button>
+  <button id="step">逐幀 ▶</button>
+  <button id="reset">回到待機</button>
+</div>
+<div class="strip" id="strip"></div>
+<p class="note">幀時序：蓄力 0.45s → 揮杖 0.18s → 爆發 0.26s → 收招 0.5s（共約 1.4 秒）。<br>
+這就是公主連結式演出的「多幀關鍵動作＋特效補間」做法：不是骨架動畫，但招式看起來已經是一段動畫了。</p>
+<script>
+const FRAMES = __FRAMES__;
+const IDLE = "__IDLE__";
+const TIMES = [450, 180, 260, 500];
+const img = document.getElementById("img"), char = document.getElementById("char"),
+  stage = document.getElementById("stage"), bolt = document.getElementById("bolt"),
+  burst = document.getElementById("burst"), dmg = document.getElementById("dmg"),
+  flash = document.getElementById("flash"), strip = document.getElementById("strip");
+let loop = false, slow = false, playing = false, cur = -1;
+const NAMES = ["① 蓄力", "② 揮杖", "③ 爆發", "④ 收招"];
+FRAMES.forEach((f, i) => { const t = document.createElement("img"); t.src = f; t.alt = NAMES[i];
+  t.onclick = () => show(i); strip.appendChild(t); });
+function show(i) { cur = i; img.src = FRAMES[i];
+  [...strip.children].forEach((c, j) => c.classList.toggle("cur", j === i));
+  char.style.transform = "translateX(-50%)" + (i === 0 ? " translateX(-24px) scale(.98)" : i === 1 ? " translateX(38px)" : i === 2 ? " translateX(26px)" : ""); }
+function fx() { bolt.style.transition = "none"; bolt.style.opacity = 1; bolt.style.left = "60%";
+  requestAnimationFrame(() => { bolt.style.transition = "left .18s ease"; bolt.style.left = "78%"; });
+  burst.style.transition = "none"; burst.style.opacity = .95; burst.style.transform = "scale(.4)";
+  requestAnimationFrame(() => { burst.style.transition = "transform .28s ease,opacity .3s"; burst.style.transform = "scale(1.15)"; burst.style.opacity = 0; });
+  dmg.style.opacity = 1; dmg.style.transform = "translateY(0)"; dmg.style.transition = "none";
+  requestAnimationFrame(() => { dmg.style.transition = "transform .5s ease,opacity .5s"; dmg.style.transform = "translateY(-36px)"; dmg.style.opacity = 0; });
+  flash.style.opacity = .55; setTimeout(() => flash.style.opacity = 0, 90);
+  stage.classList.remove("shake"); void stage.offsetWidth; stage.classList.add("shake"); }
+function playSeq() { if (playing) return; playing = true; let i = 0;
+  function next() { if (i >= 4) { playing = false;
+      setTimeout(() => { img.src = IDLE; char.style.transform = "translateX(-50%)"; cur = -1;
+        [...strip.children].forEach(c => c.classList.remove("cur")); }, 350);
+      if (loop) playSeq(); return; }
+    show(i); if (i === 1) fx();
+    const d = TIMES[i] * (slow ? 4 : 1); i++; setTimeout(next, d); }
+  next(); }
+document.getElementById("play").onclick = () => playSeq();
+document.getElementById("loop").onclick = e => { loop = !loop; e.target.classList.toggle("on", loop); if (loop && !playing) playSeq(); };
+document.getElementById("slow").onclick = e => { slow = !slow; e.target.classList.toggle("on", slow); e.target.textContent = slow ? "慢動作 0.25× ✓" : "慢動作 0.25×"; };
+document.getElementById("step").onclick = () => { if (playing) return; show((cur + 1) % 4); };
+document.getElementById("reset").onclick = () => { playing = false; loop = false; img.src = IDLE; char.style.transform = "translateX(-50%)"; cur = -1; };
+</script></body></html>
